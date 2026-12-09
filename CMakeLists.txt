@@ -128,6 +128,34 @@ target_include_directories(svcheck_lib PRIVATE "${_toy_dir}" "${_toy_dir}/includ
   "${CMAKE_BINARY_DIR}/tests/meth/toy"
   "${CMAKE_BINARY_DIR}/src/facet/gen" "${CMAKE_BINARY_DIR}/src/facet/gen/include/svcheck")
 
+# The UVM methodology module (src/meth/uvm): its own layer deriving from the
+# core facets, compiled apart from the toy's (both generate IVisitor.h,
+# gen/reflect/Reflect.h, ... under their own directories).
+set(_uvm_dir "${CMAKE_BINARY_DIR}/src/meth/uvm/gen")
+file(GLOB _uvm_yaml CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/meth/uvm/ast/*.yaml")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_uvm_yaml})
+execute_process(
+  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/gen_sem_model.py"
+          -namespace svcheck::uvm -name uvm -nopyext
+          -refdir "sem=${CMAKE_SOURCE_DIR}/src/ast"
+          -refdir "facet=${CMAKE_SOURCE_DIR}/src/facet/ast"
+          "${CMAKE_SOURCE_DIR}/src/meth/uvm/ast" "${_uvm_dir}" "${PACKAGES_DIR}"
+  RESULT_VARIABLE _uvm_rc)
+if (NOT _uvm_rc EQUAL 0)
+  message(FATAL_ERROR "svcheck: generating the uvm layer failed (scripts/gen_sem_model.py)")
+endif()
+file(GLOB _uvm_src "${_uvm_dir}/*.cpp" "${_uvm_dir}/reflect/*.cpp")
+add_library(svcheck_meth_uvm OBJECT src/meth/uvm/Uvm.cpp ${_uvm_src})
+set_target_properties(svcheck_meth_uvm PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if (SVCHECK_SHARED)
+  target_compile_definitions(svcheck_meth_uvm PRIVATE SVCHECK_BUILD_DLL)
+endif()
+target_link_libraries(svcheck_meth_uvm PRIVATE svcheck_host)
+target_include_directories(svcheck_meth_uvm PRIVATE "${_uvm_dir}" "${_uvm_dir}/include"
+  "${CMAKE_BINARY_DIR}/src/meth/uvm"
+  "${CMAKE_BINARY_DIR}/src/facet/gen" "${CMAKE_BINARY_DIR}/src/facet/gen/include/svcheck")
+target_sources(svcheck_lib PRIVATE $<TARGET_OBJECTS:svcheck_meth_uvm>)
+
 add_executable(svcheck src/cli/main.cpp)
 target_link_libraries(svcheck PRIVATE svcheck_lib)
 if (SVCHECK_SHARED)

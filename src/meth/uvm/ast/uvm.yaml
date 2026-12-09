@@ -1,0 +1,60 @@
+#****************************************************************************
+#* uvm.yaml -- the UVM methodology module's own facet kinds (svcheck-plan
+#* P2.7b; src/meth/uvm/Uvm.cpp). Namespace svcheck::uvm, a schema layer of
+#* the uvm module, deriving from the core facets (src/facet/ast/facet.yaml).
+#*
+#* Fields are minimal for now; parts 2.7b.3/2.7b.4 fill them in.
+#****************************************************************************
+classes:
+- ConfigSet:
+    super: facet::FacetNode
+    doc: |
+        A `uvm_config_db#(T)::set(cntxt, inst_name, field_name, value)` call.
+
+        Attributes:
+            field: the field name, when it is a constant
+    data:
+    - field:
+        type: string
+        is_ctor: false
+
+- ConfigGet:
+    super: facet::FacetNode
+    doc: |
+        A `uvm_config_db#(T)::get(cntxt, inst_name, field_name, value)` call.
+
+        Attributes:
+            field: the field name, when it is a constant
+    data:
+    - field:
+        type: string
+        is_ctor: false
+
+- FactoryOverride:
+    super: facet::FacetNode
+    doc: |
+        A factory type or instance override (`set_type_override_by_type`,
+        `T::type_id::set_inst_override`, ...).
+
+        Attributes:
+            original: the overridden type's name
+            replacement: the overriding type's name
+    data:
+    - original:
+        type: string
+        is_ctor: false
+    - replacement:
+        type: string
+        is_ctor: false
+
+- SequenceStart:
+    super: facet::FacetNode
+    doc: |
+        A sequence started on a sequencer (`seq.start(sqr)`, `uvm_do`).
+
+        Attributes:
+            sequence: the sequence's type name
+    data:
+    - sequence:
+        type: string
+        is_ctor: false

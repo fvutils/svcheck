@@ -155,3 +155,84 @@ def test_component_types_have_roles_and_endpoints(tmp_path):
         "endpoint ap link=analysis",
         "endpoint imp link=analysis",
     ], r.stderr
+
+
+TREE_TB = """\
+`include "uvm_macros.svh"
+package tb_pkg;
+  import uvm_pkg::*;
+  class my_driver extends uvm_driver;
+    `uvm_component_utils(my_driver)
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+  endclass
+  class my_agent extends uvm_agent;
+    `uvm_component_utils(my_agent)
+    my_driver drv;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void build_phase(uvm_phase phase);
+      drv = my_driver::type_id::create("drv", this);
+    endfunction
+  endclass
+  class my_env extends uvm_env;
+    `uvm_component_utils(my_env)
+    my_agent agt[2];
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void build_phase(uvm_phase phase);
+      super.build_phase(phase);
+      foreach (agt[i]) agt[i] = my_agent::type_id::create($sformatf("agt%0d", i), this);
+    endfunction
+  endclass
+  class base_test extends uvm_test;
+    `uvm_component_utils(base_test)
+    my_env env;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void build_phase(uvm_phase phase);
+      env = my_env::type_id::create("env", this);
+    endfunction
+  endclass
+  class smoke_test extends base_test;
+    `uvm_component_utils(smoke_test)
+    my_agent extra;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void build_phase(uvm_phase phase);
+      super.build_phase(phase);
+      extra = my_agent::type_id::create("extra", this);
+    endfunction
+  endclass
+endpackage
+"""
+
+INSTANCE_RULES = """\
+sv-rules:
+  version: 1
+  rules:
+    - id: UVMT005
+      name: instance
+      tier: suspicious
+      summary: an instance
+      message: "${node.path} ${node.type.cls.name} n=${node.multiplicity}"
+      match: { kind: Instance }
+"""
+
+
+@pytest.mark.skipif(not os.path.isfile(os.path.join(UVM, "uvm_pkg.sv")),
+                    reason="UVM is not in packages/ (ivpm update)")
+def test_create_calls_form_an_instance_tree_per_test(tmp_path):
+    (tmp_path / "tb.sv").write_text(TREE_TB)
+    (tmp_path / "r.yaml").write_text(INSTANCE_RULES)
+    r = svcheck(tmp_path, "+incdir+" + UVM, os.path.join(UVM, "uvm_pkg.sv"), "tb.sv",
+                "--rules", "r.yaml", "--format", "json")
+    msgs = sorted(f["message"] for f in json.loads(r.stdout)["findings"])
+    # One root per test class; a name computed at run time is `*`, its count -1.
+    assert msgs == sorted([
+        "uvm_test_top base_test n=1",
+        "uvm_test_top.env my_env n=1",
+        "uvm_test_top.env.* my_agent n=-1",
+        "uvm_test_top.env.*.drv my_driver n=1",
+        "uvm_test_top smoke_test n=1",
+        "uvm_test_top.env my_env n=1",
+        "uvm_test_top.env.* my_agent n=-1",
+        "uvm_test_top.env.*.drv my_driver n=1",
+        "uvm_test_top.extra my_agent n=1",
+        "uvm_test_top.extra.drv my_driver n=1",
+    ]), r.stderr

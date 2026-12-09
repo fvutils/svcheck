@@ -8,16 +8,24 @@
  * Extracted so far: a ComponentType for each user class deriving from
  * uvm_component, with roles from the uvm_pkg classes it derives from
  * (`driver`, `agent`, ...) and an EndpointDecl for each port, export or imp
- * member. Instances, config_db, overrides and sequences follow in P2.7b.
+ * member; for each test class, a Root whose instance tree follows the
+ * `T::type_id::create("name", this)` calls of each build_phase. config_db,
+ * overrides and sequences follow in P2.7b.
  *
  * Always registered: compiled into libsvcheck, it adds itself to the
  * methodology registry at load time.
  */
+#include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 #include "svcheck/facet/IMethodology.h"
 #include "svcheck/facet/Registry.h"
+#include "svcheck/sem/IAssign.h"
+#include "svcheck/sem/ICall.h"
+#include "svcheck/sem/IConversion.h"
+#include "svcheck/sem/IExprStmt.h"
 #include "svcheck/sem/IPackage.h"
 #include "svcheck/sem/ITypeRef.h"
 #include "svcheck/sem/IVariable.h"
@@ -100,6 +108,98 @@ static bool endpointOf(sem::IClass *cls,
     return false;
 }
 
+/** `e` without the implicit or written conversions around it. */
+static const sem::IExpr *unwrap(const sem::IExpr *e) {
+    while (auto *c = dynamic_cast<const sem::IConversion *>(e)) {
+        e = c->getOperand();
+    }
+    return e;
+}
+
+/** The deepest instance tree built below a test; deeper is Havoc{Unmodelled}. */
+static const int kMaxDepth = 32;
+
+using TypeMap = std::map<const sem::IClass *, facet::IComponentType *>;
+
+/** Builds one test's instance tree from the create calls of build_phase. */
+class TreeBuilder {
+public:
+    TreeBuilder(facet::IExtractContext &cx, const TypeMap &types, facet::IRoot *root)
+        : m_cx(cx), m_types(types), m_root(root) {}
+
+    /** Adds the instances `cls`'s build_phase creates below `parent`. */
+    bool expand(facet::IInstance *parent, const sem::IClass *cls, int depth) {
+        if (depth >= kMaxDepth) {
+            m_cx.build().havoc(m_root, facet::HavocKind::Unmodelled, cls);
+            return true;
+        }
+        return body(parent, m_cx.recognise().bodyOf(cls, "build_phase"), depth, 0);
+    }
+
+private:
+    /** The create calls of `sub`, and of the base build_phases it calls with `super.`. */
+    bool body(facet::IInstance *parent, const sem::ISubroutine *sub, int depth, int supers) {
+        const facet::IRecognisers &rx = m_cx.recognise();
+        for (const facet::StmtSite &site : rx.statementsIn(sub)) {
+            auto *es = dynamic_cast<const sem::IExprStmt *>(site.stmt);
+            const sem::IExpr *e = es ? unwrap(es->getExpr()) : nullptr;
+            if (auto *a = dynamic_cast<const sem::IAssign *>(e)) {
+                e = unwrap(a->getRhs());
+            }
+            auto *call = const_cast<sem::ICall *>(dynamic_cast<const sem::ICall *>(e));
+            if (!call) {
+                continue;
+            }
+            if (!m_cx.step()) {
+                m_cx.build().havoc(m_root, facet::HavocKind::Budget, call);
+                return false;
+            }
+            if (call->getIsSuper() && call->getName() == "build_phase" && supers < kMaxDepth) {
+                if (!body(parent, call->getSubroutine(), depth, supers+1)) {
+                    return false;
+                }
+                continue;
+            }
+            const sem::ITypeRef *reg = call->getClassType();
+            const sem::IClass *regCls = reg ? const_cast<sem::ITypeRef *>(reg)->getClassDecl() : nullptr;
+            if (call->getName() != "create" || !regCls
+                    || std::string_view(regCls->getQname()) != "uvm_pkg::uvm_component_registry") {
+                continue;
+            }
+            const sem::ITypeRef *t = rx.typeArg(reg, "T");
+            sem::IClass *req = t ? const_cast<sem::ITypeRef *>(t)->getClassDecl() : nullptr;
+            if (!req) {
+                continue;
+            }
+            // A name computed at run time is empty; its path segment is `*`.
+            std::optional<std::string> name;
+            if (!call->getArgs().empty()) {
+                name = rx.constString(call->getArgs()[0].get());
+            }
+            auto it = m_types.find(req);
+            facet::IInstance *inst = m_cx.build().instance(
+                m_root, parent, name ? *name : "*",
+                it != m_types.end() ? it->second : nullptr,
+                facet::CreatedBy::Factory, call);
+            if (!name) {
+                inst->setName("");
+            }
+            inst->setRequested(req);
+            if (site.inLoop || !name) {
+                inst->setMultiplicity(-1);
+            }
+            if (!expand(inst, req, depth+1)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    facet::IExtractContext  &m_cx;
+    const TypeMap           &m_types;
+    facet::IRoot            *m_root;
+};
+
 class UvmMethodology : public facet::IMethodology {
 public:
     const facet::ModuleInfo &info() const override {
@@ -133,6 +233,8 @@ public:
         }
         // Every class below uvm_component; uvm_pkg's own are not user types.
         std::vector<const sem::IClass *> work(ix.subclasses(base));
+        TypeMap types;
+        std::vector<const sem::IClass *> tests;
         for (size_t i=0; i<work.size(); i++) {
             const sem::IClass *cls = work[i];
             const auto &sub = ix.subclasses(cls);
@@ -144,9 +246,13 @@ public:
                 return;
             }
             facet::IComponentType *ct = cx.build().componentType(cls);
+            types[cls] = ct;
             for (const auto &r : kRoles) {
                 if (ix.derivesFrom(cls, r.qname)) {
                     ct->getRoles().push_back(r.role);
+                    if (std::string_view(r.role) == "test") {
+                        tests.push_back(cls);
+                    }
                 }
             }
             for (const sem::IDeclUP &m : cls->getMembers()) {
@@ -161,6 +267,18 @@ public:
                 if (!t->getArgs().empty()) {
                     ep->setIfType(t->getArgs()[0]);
                 }
+            }
+        }
+        // run_test's argument is a run-time string: every test class is a root,
+        // its instance `uvm_test_top`.
+        for (const sem::IClass *cls : tests) {
+            facet::IRoot *root = cx.build().root(cls->getName(), cls);
+            root->setRunConfig("+UVM_TESTNAME=" + std::string(cls->getName()));
+            facet::IInstance *top = cx.build().instance(
+                root, nullptr, "uvm_test_top", types[cls], facet::CreatedBy::Factory, nullptr);
+            top->setRequested(const_cast<sem::IClass *>(cls));
+            if (!TreeBuilder(cx, types, root).expand(top, cls, 0)) {
+                return;
             }
         }
     }

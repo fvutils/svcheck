@@ -404,5 +404,18 @@ bool isSemanticClass(uint16_t kind) {
     return s_semantic && kind >= 1 && kind <= s_semantic->numClasses;
 }
 
+rf::Node layerNode(const char *ns, void *root) {
+    for (const Layer &l : s_layers) {
+        if (l.ns == ns && l.classify && root) {
+            rf::Node n = l.classify(root);
+            if (n.kind && l.local) {
+                n.kind += l.cls;
+            }
+            return n;
+        }
+    }
+    return rf::Node{};
+}
+
 }
 }

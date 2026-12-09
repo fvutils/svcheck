@@ -299,6 +299,13 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
         auto tExtract = Clock::now();
         m_sv->setFacets(facet::extractFacets(p.design.get(), facet::methodologies()));
         m_stats.extractS = secs(tExtract, Clock::now());
+        // Each module's facets are a further root, matched as the model is.
+        for (const facet::Extracted &e : m_sv->facets()) {
+            if (e.set) {
+                m_roots.push_back(layerNode("svcheck::facet",
+                    static_cast<facet::IFacetNode *>(e.set.get())));
+            }
+        }
     } else {
         m_context.reset(new lint::run::Context());
     }

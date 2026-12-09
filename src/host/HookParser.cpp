@@ -57,6 +57,12 @@ void setFiles(Trees &out, const Sources &sources, sem::IDesign *design) {
     if (design) {
         SvContext *sv = new SvContext(design);
         sv->setFacets(facet::extractFacets(design, facet::methodologies()));
+        for (const facet::Extracted &e : sv->facets()) {
+            if (e.set) {
+                out.roots.push_back(layerNode("svcheck::facet",
+                    static_cast<facet::IFacetNode *>(e.set.get())));
+            }
+        }
         out.context.reset(sv);
     } else {
         out.context.reset(new lint::run::Context());

@@ -83,5 +83,12 @@ SemanticLayer installedLayer();
 /** Whether class `kind` of the merged schema is the semantic layer's. */
 bool isSemanticClass(uint16_t kind);
 
+/**
+ * `root`, a node of layer `ns` as its root interface (e.g. a facet::IFacetNode
+ * for "svcheck::facet"), as a Node of the merged schema's kinds; a null Node
+ * when no such layer is installed or it has no classify.
+ */
+rf::Node layerNode(const char *ns, void *root);
+
 }
 }

@@ -6,6 +6,8 @@ sv-rules:
   define:
     # A config_db call's constant string argument i, or "" when it is not one.
     str_arg(k, i): "k.args.size() > i ? const_string(k.args[i]).orValue(\"\") : \"\""
+    # A ConfigSet/ConfigGet facet whose value is a virtual interface.
+    is_vif(f): f.valueType != null && f.valueType.isVirtualInterface
     # What is wrong with a config_db set/get's names, or "".
     name_problem(k): >-
       str_arg(k, 2).matches("[*?\\[\\]{}()+^$|]")
@@ -200,9 +202,12 @@ sv-rules:
         A field set only from the command line (`+uvm_set_config_int`) or
         from code not compiled in is reported too; waive it there. A field a
         component registers with a `uvm_field_*` macro is read by
-        `apply_config_settings` whether set or not, and is not reported.
+        `apply_config_settings` whether set or not, and is not reported. A
+        `get` of a virtual interface is SVCHK-UVM044's.
       match: { kind: ConfigGet }
-      where: node.field != "" && !node.byFieldMacro && config_sets(node).size() == 0
+      where: >-
+        node.field != "" && !node.byFieldMacro && !is_vif(node)
+        && config_sets(node).size() == 0
       examples:
         - code: |
             import uvm_pkg::*; `include "uvm_macros.svh"
@@ -253,10 +258,11 @@ sv-rules:
 
         A field read only by library code that is not compiled in (a VIP
         given as a library), or through `uvm_resource_db` directly, is
-        reported too; waive it there.
+        reported too; waive it there. A `set` of a virtual interface is
+        SVCHK-UVM043's.
       match: { kind: ConfigSet }
       where: >-
-        node.field != "" && config_gets(node).size() == 0
+        node.field != "" && !is_vif(node) && config_gets(node).size() == 0
         && !(node.field in ["is_active", "default_sequence", "recording_detail",
           "count", "max_random_count", "max_random_depth", "pound_zero_count",
           "wait_for_sequences_count", "check_connection_relationships"])
@@ -290,3 +296,129 @@ sv-rules:
                 uvm_config_db#(uvm_active_passive_enum)::set(this, "agt", "is_active", UVM_PASSIVE);
               endfunction
             endclass
+
+    - id: SVCHK-UVM043
+      name: vif-set-without-get
+      summary: A virtual interface put in uvm_config_db that no get takes
+      tier: correctness
+      family: uvm
+      message: >-
+        virtual interface "${node.field}" is set but never taken: no get in
+        the design names that field
+      doc: |
+        A virtual interface that a module puts in `uvm_config_db` and no
+        component gets leaves that interface undriven and unmonitored: the
+        agent that should take it reads a differently spelt field, or was
+        never written. Unlike an unread integer setting, this is almost
+        never intended, so it is reported as a correctness error rather
+        than SVCHK-UVM041's suspicion.
+
+        Fields pair as SVCHK-UVM041 pairs them: by name alone (the UVM
+        module's `config_gets`), either a glob the other matches, a field
+        computed at run time with every name; scopes are not compared, and
+        the get need not be of the same type. An interface taken only by
+        a VIP that is not compiled in is reported too; waive it there.
+      match: { kind: ConfigSet }
+      where: node.field != "" && is_vif(node) && config_gets(node).size() == 0
+      examples:
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            interface bus_if; logic a; endinterface
+            class my_drv extends uvm_driver;
+              `uvm_component_utils(my_drv)
+              virtual bus_if vif;
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              function void build_phase(uvm_phase phase);
+                if (!uvm_config_db#(virtual bus_if)::get(this, "", "vif", vif)) `uvm_fatal("CFG", "vif")
+              endfunction
+            endclass
+            module tb;
+              bus_if b();
+              bus_if b2();
+              initial begin
+                uvm_config_db#(virtual bus_if)::set(null, "uvm_test_top.*", "vif", b);
+                uvm_config_db#(virtual bus_if)::set(null, "uvm_test_top.*", "mon_vif", b2);  // expect: SVCHK-UVM043
+                run_test();
+              end
+            endmodule
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            interface bus_if; logic a; endinterface
+            class my_agt extends uvm_agent;
+              `uvm_component_utils(my_agt)
+              virtual bus_if vif;
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              function void build_phase(uvm_phase phase);
+                if (!uvm_config_db#(virtual bus_if)::get(this, "", "vif_0", vif)) `uvm_fatal("CFG", "vif")
+              endfunction
+            endclass
+            module tb;
+              bus_if b();
+              initial begin
+                uvm_config_db#(virtual bus_if)::set(null, "uvm_test_top.*", "vif_?", b);
+                run_test();
+              end
+            endmodule
+
+    - id: SVCHK-UVM044
+      name: vif-get-without-set
+      summary: A virtual interface got from uvm_config_db that no set supplies
+      tier: correctness
+      family: uvm
+      message: >-
+        virtual interface "${node.field}" is never set: no set in the design
+        names that field, so this get always fails
+      doc: |
+        A component that gets its virtual interface from `uvm_config_db`
+        under a field no `set` names never receives it: the `get` fails,
+        and the component either stops with a fatal error or uses a null
+        handle at its first access. The usual cause is a field spelt
+        differently in the testbench module and in the agent.
+
+        Fields pair as SVCHK-UVM040 pairs them: by name alone (the UVM
+        module's `config_sets`), either a glob the other matches, a field
+        computed at run time with every name; scopes are not compared. An
+        interface set only by code that is not compiled in is reported
+        too; waive it there.
+      match: { kind: ConfigGet }
+      where: >-
+        node.field != "" && !node.byFieldMacro && is_vif(node)
+        && config_sets(node).size() == 0
+      examples:
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            interface bus_if; logic a; endinterface
+            class my_drv extends uvm_driver;
+              `uvm_component_utils(my_drv)
+              virtual bus_if vif, mvif;
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              function void build_phase(uvm_phase phase);
+                if (!uvm_config_db#(virtual bus_if)::get(this, "", "vif", vif)) `uvm_fatal("CFG", "vif")
+                if (!uvm_config_db#(virtual bus_if)::get(this, "", "bus_vif", mvif)) `uvm_fatal("CFG", "m")  // expect: SVCHK-UVM044
+              endfunction
+            endclass
+            module tb;
+              bus_if b();
+              initial begin
+                uvm_config_db#(virtual bus_if)::set(null, "uvm_test_top.*", "vif", b);
+                run_test();
+              end
+            endmodule
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            interface bus_if; logic a; endinterface
+            class my_agt extends uvm_agent;
+              `uvm_component_utils(my_agt)
+              virtual bus_if vif;
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              function void build_phase(uvm_phase phase);
+                if (!uvm_config_db#(virtual bus_if)::get(this, "", "vif_0", vif)) `uvm_fatal("CFG", "vif")
+              endfunction
+            endclass
+            module tb;
+              bus_if b();
+              initial begin
+                uvm_config_db#(virtual bus_if)::set(null, "uvm_test_top.*", "vif_?", b);
+                run_test();
+              end
+            endmodule

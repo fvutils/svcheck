@@ -317,6 +317,8 @@ public:
     struct Site { Kind kind; sem::ICall *call; sem::IDecl *owner; std::string method; };
     std::vector<Site> sites;
     std::map<std::string, std::vector<sem::IClass *>> classes;
+    /** The names of every class, user and library. */
+    std::set<std::string> names;
     /** A class property named in a `uvm_field_*` expansion of its class: once each. */
     struct Field { sem::IClass *cls; sem::IVariable *var; sem::INamedValue *at; };
     std::vector<Field> fields;
@@ -337,6 +339,7 @@ public:
         if (!m_seen.emplace(i, true).second) {
             return;     // reached again (through a type reference)
         }
+        names.insert(i->getName());
         if (!i->getInLibrary()) {
             classes[i->getName()].push_back(i);
         }
@@ -520,6 +523,12 @@ static void overrideFacet(facet::IExtractContext &cx, const UvmCalls &uc,
     n->setInstPattern(inst ? (path ? rx.constString(path).value_or("*") : "*") : "");
     n->setCntxt(cntxt);
     n->setByName(byName);
+    for (const std::string *nm : {&on, &rn}) {
+        if (byName && !nm->empty() && !uc.names.count(*nm)) {
+            n->setUnknownName(*nm);
+            break;
+        }
+    }
     n->setOwner(s.owner);
     cx.build().add(n, s.call);
 }

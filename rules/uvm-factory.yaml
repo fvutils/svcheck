@@ -565,3 +565,76 @@ sv-rules:
                 b = my_agent::type_id::create("b", this);
               endfunction
             endclass
+
+    - id: SVCHK-UVM042
+      name: broken-factory-override
+      summary: A factory override names no class, or a replacement that is not a subclass
+      tier: suspicious
+      family: factory
+      message: >-
+        ${node.unknownName != "" ?
+          "the override names '" + node.unknownName + "', which is no class in the design" :
+          "'" + node.replacement.name + "' does not derive from '" + node.original.name +
+          "': the factory cannot return it where '" + node.original.name + "' is created"}
+      doc: |
+        An override does nothing useful when a type name it gives by string
+        is no class (a typo, or a class that was renamed): the factory
+        reports it, or the override never matches, only when the test runs.
+        A replacement that does not derive from the class it overrides fails
+        at the `type_id::create` it applies to, since the created object
+        cannot be cast to the original's type.
+
+        Names are looked up among every class in the design, user and
+        library; a class registered under another name than its own (a
+        hand-written `uvm_component_registry#(T, "name")`), or a class from
+        a library that is not compiled in, is reported too; waive it there.
+        A name computed at run time is not checked.
+      match: { kind: FactoryOverride }
+      where: >-
+        node.unknownName != "" || (node.original != null && node.replacement != null
+          && !derives_from(node.replacement, node.original.qname))
+      examples:
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            class drv extends uvm_driver;
+              `uvm_component_utils(drv)
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+            endclass
+            class my_drv extends drv;
+              `uvm_component_utils(my_drv)
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+            endclass
+            class mon extends uvm_monitor;
+              `uvm_component_utils(mon)
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+            endclass
+            class my_test extends uvm_test;
+              `uvm_component_utils(my_test)
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              function void build_phase(uvm_phase phase);
+                set_type_override("drv", "my_drvr");                           // expect: SVCHK-UVM042
+                drv::type_id::set_type_override(mon::get_type());              // expect: SVCHK-UVM042
+                set_type_override_by_type(drv::get_type(), mon::get_type());   // expect: SVCHK-UVM042
+              endfunction
+            endclass
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            class drv extends uvm_driver;
+              `uvm_component_utils(drv)
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+            endclass
+            class my_drv extends drv;
+              `uvm_component_utils(my_drv)
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+            endclass
+            class my_test extends uvm_test;
+              `uvm_component_utils(my_test)
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              function void build_phase(uvm_phase phase);
+                string n = "my_drv";
+                set_type_override("drv", "my_drv");
+                set_type_override("drv", n);
+                drv::type_id::set_type_override(my_drv::get_type());
+                uvm_factory::get().set_inst_override_by_type(drv::get_type(), my_drv::get_type(), "*.d");
+              endfunction
+            endclass

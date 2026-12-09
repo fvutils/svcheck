@@ -90,6 +90,8 @@ classes:
             cntxt: `this` when instPattern is below the calling component,
                 `null` when it is a full path, empty for another parent
             byName: whether the types are given by name
+            unknownName: the first type name (original, then replacement) that
+                names no class in the design, user or library; empty when all do
             owner: the class whose method makes the call, or the module (definition)
                 whose code makes it
     data:
@@ -118,6 +120,9 @@ classes:
         is_ctor: false
     - byName:
         type: bool
+        is_ctor: false
+    - unknownName:
+        type: string
         is_ctor: false
     - owner:
         type: P<sem::Decl>

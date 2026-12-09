@@ -23,13 +23,8 @@ EXPECTED = os.path.join(ORACLE, "expected")
 EXTRA = {"stitch_vip_tb": ["stitch_vip.sv"]}
 
 # Known mismatches: (tb, kind) -> reason; each is an outline part 2.7b.6d...
-_MODULE_OWNER = "a call in a module has no owner (2.7b.6d)"
 _NEW = "a component made with new is not a child (2.7b.6e)"
 KNOWN = {
-    ("bridge_tb", "config"): _MODULE_OWNER,
-    ("bridge_typedef_tb", "config"): _MODULE_OWNER,
-    ("config_tb", "config"): _MODULE_OWNER,
-    ("stitch_tb", "override"): _MODULE_OWNER,
     ("basic_tb", "child"): _NEW,
     ("big_tb", "child"): _NEW,
     ("stitch_tb", "child"):

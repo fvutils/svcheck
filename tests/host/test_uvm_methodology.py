@@ -332,12 +332,12 @@ def test_config_db_calls_are_facets(tmp_path):
     r = svcheck(tmp_path, "+incdir+" + UVM, os.path.join(UVM, "uvm_pkg.sv"), "tb.sv",
                 "--rules", "r.yaml", "--format", "json")
     msgs = sorted(f["message"] for f in json.loads(r.stdout)["findings"])
-    # A computed inst_name is `*`, a computed field empty; module code has no owner.
+    # A computed inst_name is `*`, a computed field empty; module code is owned by the module.
     assert msgs == sorted([
         "get this//n int in my_driver",
         "set this/drv/n int in my_test",
         "set this/*/ int in my_test",
-        "set null/*/vif bus_if in -",
+        "set null/*/vif bus_if in top",
     ]), r.stderr
 
 

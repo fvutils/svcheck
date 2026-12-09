@@ -232,18 +232,22 @@ static std::string_view qnameOf(sem::ICall *call) {
 
 /**
  * Collects the calls of user code that become facets (config_db set/get,
- * factory overrides, sequence starts) with the class and method making each
- * (no class in a module), and the user classes by name.
+ * factory overrides, sequence starts) with the class or module and method
+ * making each, and the user classes by name.
  */
 class UvmCalls : public sem::VisitorBase {
 public:
     enum class Kind { Config, Override, Start };
-    struct Site { Kind kind; sem::ICall *call; sem::IClass *owner; std::string method; };
+    struct Site { Kind kind; sem::ICall *call; sem::IDecl *owner; std::string method; };
     std::vector<Site> sites;
     std::map<std::string, std::vector<sem::IClass *>> classes;
 
     void visitPackage(sem::IPackage *i) override {
         scoped(i->getInLibrary(), m_cls, m_method, [&] { VisitorBase::visitPackage(i); });
+    }
+
+    void visitDefinition(sem::IDefinition *i) override {
+        scoped(i->getInLibrary(), i, m_method, [&] { VisitorBase::visitDefinition(i); });
     }
 
     void visitSubroutine(sem::ISubroutine *i) override {
@@ -279,9 +283,9 @@ public:
     }
 
 private:
-    template <class F> void scoped(bool lib, sem::IClass *cls, const std::string &method, F f) {
+    template <class F> void scoped(bool lib, sem::IDecl *cls, const std::string &method, F f) {
         bool outerLib = m_lib;
-        sem::IClass *outerCls = m_cls;
+        sem::IDecl *outerCls = m_cls;
         std::string outerMethod = m_method;
         m_lib = lib;
         m_cls = cls;
@@ -294,7 +298,7 @@ private:
 
     std::map<const sem::IClass *, bool> m_seen;
     bool                                m_lib = false;
-    sem::IClass                         *m_cls = nullptr;
+    sem::IDecl                          *m_cls = nullptr;   // class or definition
     std::string                         m_method;
 };
 

@@ -14,7 +14,8 @@ classes:
             instName: inst_name; `*` when computed at run time
             cntxt: `this`, `null`, or empty for another expression
             valueType: T
-            owner: the class whose method makes the call; null in a module
+            owner: the class whose method makes the call, or the module (definition)
+                whose code makes it
     data:
     - field:
         type: string
@@ -30,7 +31,7 @@ classes:
         visit: false
         is_ctor: false
     - owner:
-        type: P<sem::Class>
+        type: P<sem::Decl>
         visit: false
         is_ctor: false
 
@@ -44,7 +45,8 @@ classes:
             instName: inst_name; `*` when computed at run time
             cntxt: `this`, `null`, or empty for another expression
             valueType: T
-            owner: the class whose method makes the call; null in a module
+            owner: the class whose method makes the call, or the module (definition)
+                whose code makes it
     data:
     - field:
         type: string
@@ -60,7 +62,7 @@ classes:
         visit: false
         is_ctor: false
     - owner:
-        type: P<sem::Class>
+        type: P<sem::Decl>
         visit: false
         is_ctor: false
 
@@ -80,7 +82,8 @@ classes:
             cntxt: `this` when instPattern is below the calling component,
                 `null` when it is a full path, empty for another parent
             byName: whether the types are given by name
-            owner: the class whose method makes the call; null in a module
+            owner: the class whose method makes the call, or the module (definition)
+                whose code makes it
     data:
     - original:
         type: P<sem::Class>
@@ -109,7 +112,7 @@ classes:
         type: bool
         is_ctor: false
     - owner:
-        type: P<sem::Class>
+        type: P<sem::Decl>
         visit: false
         is_ctor: false
 
@@ -123,7 +126,8 @@ classes:
             sequencer: sqr as a member path from `this` (`env.agt.sqr`),
                 `null`, or empty for another expression
             inPhase: the method making the call (`run_phase`, `body`, ...)
-            owner: the class whose method makes the call; null in a module
+            owner: the class whose method makes the call, or the module (definition)
+                whose code makes it
     data:
     - sequence:
         type: P<sem::Class>
@@ -136,6 +140,6 @@ classes:
         type: string
         is_ctor: false
     - owner:
-        type: P<sem::Class>
+        type: P<sem::Decl>
         visit: false
         is_ctor: false

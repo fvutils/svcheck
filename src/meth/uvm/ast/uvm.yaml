@@ -2,8 +2,6 @@
 #* uvm.yaml -- the UVM methodology module's own facet kinds (svcheck-plan
 #* P2.7b; src/meth/uvm/Uvm.cpp). Namespace svcheck::uvm, a schema layer of
 #* the uvm module, deriving from the core facets (src/facet/ast/facet.yaml).
-#*
-#* FactoryOverride and SequenceStart fields are minimal; part 2.7b.4 fills them in.
 #****************************************************************************
 classes:
 - ConfigSet:
@@ -69,28 +67,75 @@ classes:
 - FactoryOverride:
     super: facet::FacetNode
     doc: |
-        A factory type or instance override (`set_type_override_by_type`,
-        `T::type_id::set_inst_override`, ...).
+        A factory type or instance override: one of the twelve forms on
+        uvm_component, `T::type_id` and uvm_factory.
 
         Attributes:
-            original: the overridden type's name
-            replacement: the overriding type's name
+            original: the overridden class; null when named and not a user class
+            replacement: the overriding class; null as original
+            originalName: the overridden type's name; empty when computed
+            replacementName: the overriding type's name; empty when computed
+            kind: `type` or `inst`
+            instPattern: an inst override's path; `*` when computed, empty for `type`
+            cntxt: `this` when instPattern is below the calling component,
+                `null` when it is a full path, empty for another parent
+            byName: whether the types are given by name
+            owner: the class whose method makes the call; null in a module
     data:
     - original:
-        type: string
+        type: P<sem::Class>
+        visit: false
         is_ctor: false
     - replacement:
+        type: P<sem::Class>
+        visit: false
+        is_ctor: false
+    - originalName:
         type: string
+        is_ctor: false
+    - replacementName:
+        type: string
+        is_ctor: false
+    - kind:
+        type: string
+        is_ctor: false
+    - instPattern:
+        type: string
+        is_ctor: false
+    - cntxt:
+        type: string
+        is_ctor: false
+    - byName:
+        type: bool
+        is_ctor: false
+    - owner:
+        type: P<sem::Class>
+        visit: false
         is_ctor: false
 
 - SequenceStart:
     super: facet::FacetNode
     doc: |
-        A sequence started on a sequencer (`seq.start(sqr)`, `uvm_do`).
+        A `seq.start(sqr, ...)` call.
 
         Attributes:
-            sequence: the sequence's type name
+            sequence: the class of seq's declared type
+            sequencer: sqr as a member path from `this` (`env.agt.sqr`),
+                `null`, or empty for another expression
+            inPhase: the method making the call (`run_phase`, `body`, ...)
+            owner: the class whose method makes the call; null in a module
     data:
     - sequence:
+        type: P<sem::Class>
+        visit: false
+        is_ctor: false
+    - sequencer:
         type: string
+        is_ctor: false
+    - inPhase:
+        type: string
+        is_ctor: false
+    - owner:
+        type: P<sem::Class>
+        visit: false
         is_ctor: false

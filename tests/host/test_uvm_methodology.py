@@ -307,3 +307,99 @@ def test_config_db_calls_are_facets(tmp_path):
         "set this/*/ int in my_test",
         "set null/*/vif bus_if in -",
     ]), r.stderr
+
+
+OVERRIDE_TB = """\
+`include "uvm_macros.svh"
+package tb_pkg;
+  import uvm_pkg::*;
+  class my_seq extends uvm_sequence #(uvm_sequence_item);
+    `uvm_object_utils(my_seq)
+    function new(string name = "my_seq"); super.new(name); endfunction
+  endclass
+  class my_driver extends uvm_driver;
+    `uvm_component_utils(my_driver)
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+  endclass
+  class my_driver2 extends my_driver;
+    `uvm_component_utils(my_driver2)
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+  endclass
+  class my_env extends uvm_env;
+    `uvm_component_utils(my_env)
+    uvm_sequencer sqr;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+  endclass
+  class my_test extends uvm_test;
+    `uvm_component_utils(my_test)
+    my_env env;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void build_phase(uvm_phase phase);
+      uvm_factory factory = uvm_factory::get();
+      string s = "x";
+      set_type_override_by_type(my_driver::get_type(), my_driver2::get_type());
+      set_inst_override_by_type("env.*", my_driver::get_type(), my_driver2::type_id::get());
+      set_type_override("my_driver", "my_driver2");
+      set_inst_override(s, "my_driver", "my_driver2");
+      my_driver::type_id::set_type_override(my_driver2::get_type());
+      my_driver::type_id::set_inst_override(my_driver2::get_type(), "env.*", this);
+      my_driver::type_id::set_inst_override(my_driver2::get_type(), "uvm_test_top.env.*");
+      factory.set_type_override_by_name("a", "b");
+      factory.set_inst_override_by_name("my_driver", "b", "uvm_test_top.x");
+      factory.set_type_override_by_type(my_driver::get_type(), my_driver2::get_type());
+      factory.set_inst_override_by_type(my_driver::get_type(), my_driver2::get_type(), "x.*");
+    endfunction
+    task run_phase(uvm_phase phase);
+      my_seq seq = my_seq::type_id::create("seq");
+      seq.start(env.sqr);
+      seq.start(null);
+    endtask
+  endclass
+endpackage
+module top; import uvm_pkg::*; initial run_test(); endmodule
+"""
+
+OVERRIDE_RULES = """\
+sv-rules:
+  version: 1
+  rules:
+    - id: UVMT008
+      name: override
+      tier: suspicious
+      summary: a factory override
+      message: "${node.kind} ${has(node.original) ? node.original.name : '-'}/${node.originalName} -> ${has(node.replacement) ? node.replacement.name : '-'}/${node.replacementName} at '${node.instPattern}' ${node.cntxt} ${node.byName ? 'name' : 'type'} in ${node.owner.name}"
+      match: { kind: FactoryOverride }
+    - id: UVMT009
+      name: start
+      tier: suspicious
+      summary: a sequence start
+      message: "start ${node.sequence.name} on '${node.sequencer}' in ${node.owner.name}.${node.inPhase}"
+      match: { kind: SequenceStart }
+"""
+
+
+@pytest.mark.skipif(not os.path.isfile(os.path.join(UVM, "uvm_pkg.sv")),
+                    reason="UVM is not in packages/ (ivpm update)")
+def test_overrides_and_sequence_starts_are_facets(tmp_path):
+    (tmp_path / "tb.sv").write_text(OVERRIDE_TB)
+    (tmp_path / "r.yaml").write_text(OVERRIDE_RULES)
+    r = svcheck(tmp_path, "+incdir+" + UVM, os.path.join(UVM, "uvm_pkg.sv"), "tb.sv",
+                "--rules", "r.yaml", "--format", "json")
+    msgs = sorted(f["message"] for f in json.loads(r.stdout)["findings"])
+    # Component inst paths are below `this`, factory ones full; a name that is
+    # no user class leaves the class null; a computed path is `*`.
+    assert msgs == sorted([
+        "type my_driver/my_driver -> my_driver2/my_driver2 at ''  type in my_test",
+        "inst my_driver/my_driver -> my_driver2/my_driver2 at 'env.*' this type in my_test",
+        "type my_driver/my_driver -> my_driver2/my_driver2 at ''  name in my_test",
+        "inst my_driver/my_driver -> my_driver2/my_driver2 at '*' this name in my_test",
+        "type my_driver/my_driver -> my_driver2/my_driver2 at ''  type in my_test",
+        "inst my_driver/my_driver -> my_driver2/my_driver2 at 'env.*' this type in my_test",
+        "inst my_driver/my_driver -> my_driver2/my_driver2 at 'uvm_test_top.env.*' null type in my_test",
+        "type -/a -> -/b at ''  name in my_test",
+        "inst my_driver/my_driver -> -/b at 'uvm_test_top.x' null name in my_test",
+        "type my_driver/my_driver -> my_driver2/my_driver2 at ''  type in my_test",
+        "inst my_driver/my_driver -> my_driver2/my_driver2 at 'x.*' null type in my_test",
+        "start my_seq on 'env.sqr' in my_test.run_phase",
+        "start my_seq on 'null' in my_test.run_phase",
+    ]), r.stderr

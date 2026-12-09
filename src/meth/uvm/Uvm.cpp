@@ -10,8 +10,9 @@
  * (`driver`, `agent`, ...) and an EndpointDecl for each port, export or imp
  * member; for each test class, a Root whose instance tree follows the
  * `T::type_id::create("name", this)` calls of each build_phase; a ConfigSet
- * or ConfigGet for each `uvm_config_db#(T)::set`/`get` call in user code.
- * Overrides and sequences follow in P2.7b.
+ * or ConfigGet for each `uvm_config_db#(T)::set`/`get` call in user code, a
+ * FactoryOverride for each factory override, a SequenceStart for each
+ * `seq.start(sqr)`.
  *
  * Always registered: compiled into libsvcheck, it adds itself to the
  * methodology registry at load time.
@@ -35,6 +36,8 @@
 #include "svcheck/sem/IVariable.h"
 #include "ConfigGet.h"
 #include "ConfigSet.h"
+#include "FactoryOverride.h"
+#include "SequenceStart.h"
 #include "sem/impl/VisitorBase.h"
 #include "gen/reflect/Reflect.h"
 
@@ -221,83 +224,227 @@ static std::string cntxtOf(const sem::IExpr *e) {
     return "";
 }
 
+static std::string_view qnameOf(sem::ICall *call) {
+    sem::ITypeRef *t = call->getClassType();
+    const sem::IClass *cls = t ? t->getClassDecl() : nullptr;
+    return cls ? std::string_view(cls->getQname()) : std::string_view();
+}
+
 /**
- * Collects the `uvm_config_db#(T)::set`/`get` calls of user code with the
- * class whose method makes each (null in a module).
+ * Collects the calls of user code that become facets (config_db set/get,
+ * factory overrides, sequence starts) with the class and method making each
+ * (no class in a module), and the user classes by name.
  */
-class ConfigCalls : public sem::VisitorBase {
+class UvmCalls : public sem::VisitorBase {
 public:
-    struct Site { sem::ICall *call; sem::IClass *owner; };
+    enum class Kind { Config, Override, Start };
+    struct Site { Kind kind; sem::ICall *call; sem::IClass *owner; std::string method; };
     std::vector<Site> sites;
+    std::map<std::string, std::vector<sem::IClass *>> classes;
 
     void visitPackage(sem::IPackage *i) override {
-        scoped(i->getInLibrary(), m_cls, [&] { VisitorBase::visitPackage(i); });
+        scoped(i->getInLibrary(), m_cls, m_method, [&] { VisitorBase::visitPackage(i); });
     }
 
     void visitSubroutine(sem::ISubroutine *i) override {
-        scoped(i->getInLibrary(), m_cls, [&] { VisitorBase::visitSubroutine(i); });
+        scoped(i->getInLibrary(), m_cls, i->getName(), [&] { VisitorBase::visitSubroutine(i); });
     }
 
     void visitClass(sem::IClass *i) override {
         if (!m_seen.emplace(i, true).second) {
             return;     // reached again (through a type reference)
         }
-        scoped(i->getInLibrary(), i, [&] { VisitorBase::visitClass(i); });
+        if (!i->getInLibrary()) {
+            classes[i->getName()].push_back(i);
+        }
+        scoped(i->getInLibrary(), i, m_method, [&] { VisitorBase::visitClass(i); });
     }
 
     void visitCall(sem::ICall *i) override {
-        const sem::ITypeRef *t = i->getClassType();
-        const sem::IClass *cls = t ? const_cast<sem::ITypeRef *>(t)->getClassDecl() : nullptr;
-        if (!m_lib && cls && (i->getName() == "set" || i->getName() == "get")
-                && std::string_view(cls->getQname()) == "uvm_pkg::uvm_config_db") {
-            sites.push_back({i, m_cls});
+        std::string_view q = qnameOf(i);
+        const std::string &n = i->getName();
+        if (m_lib || q.empty()) {
+        } else if ((n == "set" || n == "get") && q == "uvm_pkg::uvm_config_db") {
+            sites.push_back({Kind::Config, i, m_cls, m_method});
+        } else if (n.rfind("set_", 0) == 0 && n.find("_override") != std::string::npos
+                && (q == "uvm_pkg::uvm_component" || q == "uvm_pkg::uvm_factory"
+                    || q == "uvm_pkg::uvm_default_factory"
+                    || q == "uvm_pkg::uvm_component_registry"
+                    || q == "uvm_pkg::uvm_object_registry")) {
+            sites.push_back({Kind::Override, i, m_cls, m_method});
+        } else if (n == "start" && q == "uvm_pkg::uvm_sequence_base" && i->getReceiver()) {
+            sites.push_back({Kind::Start, i, m_cls, m_method});
         }
         VisitorBase::visitCall(i);
     }
 
 private:
-    template <class F> void scoped(bool lib, sem::IClass *cls, F f) {
+    template <class F> void scoped(bool lib, sem::IClass *cls, const std::string &method, F f) {
         bool outerLib = m_lib;
         sem::IClass *outerCls = m_cls;
+        std::string outerMethod = m_method;
         m_lib = lib;
         m_cls = cls;
+        m_method = method;
         f();
         m_lib = outerLib;
         m_cls = outerCls;
+        m_method = outerMethod;
     }
 
     std::map<const sem::IClass *, bool> m_seen;
     bool                                m_lib = false;
     sem::IClass                         *m_cls = nullptr;
+    std::string                         m_method;
 };
 
-/** A ConfigSet or ConfigGet for each config_db call of user code. */
-static void extractConfig(facet::IExtractContext &cx) {
-    ConfigCalls cc;
-    const_cast<sem::IDesign &>(cx.design()).accept(&cc);
+/** A ConfigSet or ConfigGet for a config_db call. */
+static void configFacet(facet::IExtractContext &cx, const UvmCalls::Site &s) {
     const facet::IRecognisers &rx = cx.recognise();
-    for (const ConfigCalls::Site &s : cc.sites) {
+    const auto &args = s.call->getArgs();
+    std::string cntxt, inst = "*", field;
+    if (args.size() >= 3) {
+        cntxt = cntxtOf(args[0].get());
+        inst = rx.constString(args[1].get()).value_or("*");
+        field = rx.constString(args[2].get()).value_or("");
+    }
+    sem::ITypeRef *t = const_cast<sem::ITypeRef *>(rx.typeArg(s.call->getClassType(), "T"));
+    if (s.call->getName() == "set") {
+        ConfigSet *n = new ConfigSet();
+        n->setField(field); n->setInstName(inst); n->setCntxt(cntxt);
+        n->setValueType(t); n->setOwner(s.owner);
+        cx.build().add(n, s.call);
+    } else {
+        ConfigGet *n = new ConfigGet();
+        n->setField(field); n->setInstName(inst); n->setCntxt(cntxt);
+        n->setValueType(t); n->setOwner(s.owner);
+        cx.build().add(n, s.call);
+    }
+}
+
+/** The class a factory type handle names: `T::get_type()` or `T::type_id::get()`. */
+static sem::IClass *wrapperClass(const facet::IRecognisers &rx, const sem::IExpr *e) {
+    auto *call = const_cast<sem::ICall *>(dynamic_cast<const sem::ICall *>(unwrap(e)));
+    sem::ITypeRef *t = call ? call->getClassType() : nullptr;
+    if (!t) {
+        return nullptr;
+    }
+    if (call->getName() == "get_type") {
+        return t->getClassDecl();
+    }
+    std::string_view q = qnameOf(call);
+    if (call->getName() == "get" && (q == "uvm_pkg::uvm_component_registry"
+                                     || q == "uvm_pkg::uvm_object_registry")) {
+        const sem::ITypeRef *arg = rx.typeArg(t, "T");
+        return arg ? const_cast<sem::ITypeRef *>(arg)->getClassDecl() : nullptr;
+    }
+    return nullptr;
+}
+
+/** A FactoryOverride for one of the twelve override forms. */
+static void overrideFacet(facet::IExtractContext &cx, const UvmCalls &uc,
+                          const UvmCalls::Site &s) {
+    const facet::IRecognisers &rx = cx.recognise();
+    const std::string &name = s.call->getName();
+    const auto &args = s.call->getArgs();
+    std::string_view q = qnameOf(s.call);
+    bool registry = endsWith(q, "_registry");
+    bool component = q == "uvm_pkg::uvm_component";
+    bool inst = name.find("_inst_") != std::string::npos;
+    bool byName = endsWith(name, "_by_name") || (component && !endsWith(name, "_by_type"));
+    auto arg = [&](size_t i) { return i < args.size() ? args[i].get() : nullptr; };
+    // Argument positions of the original, the replacement and the path.
+    const sem::IExpr *orig = nullptr, *repl, *path = nullptr;
+    std::string cntxt;
+    if (registry) {
+        repl = arg(0);
+        if (inst) {
+            path = arg(1);
+            cntxt = arg(2) ? cntxtOf(arg(2)) : "null";
+        }
+    } else if (component) {
+        size_t o = inst ? 1 : 0;
+        orig = arg(o); repl = arg(o+1);
+        if (inst) {
+            path = arg(0);
+            const sem::IExpr *recv = s.call->getReceiver();
+            cntxt = recv ? cntxtOf(recv) : "this";
+        }
+    } else {
+        orig = arg(0); repl = arg(1);
+        if (inst) {
+            path = arg(2);
+            cntxt = "null";
+        }
+    }
+    // A type is a class (by type) or a name (by name); each gives the other
+    // when it can: a name resolves to the one user class of that name.
+    auto resolve = [&](const sem::IExpr *e, sem::IClass *&cls, std::string &nm) {
+        if (!e) {
+            return;
+        }
+        if (byName) {
+            nm = rx.constString(e).value_or("");
+            auto it = uc.classes.find(nm);
+            if (it != uc.classes.end() && it->second.size() == 1) {
+                cls = it->second[0];
+            }
+        } else if ((cls = wrapperClass(rx, e))) {
+            nm = cls->getName();
+        }
+    };
+    FactoryOverride *n = new FactoryOverride();
+    sem::IClass *oc = nullptr, *rc = nullptr;
+    std::string on, rn;
+    if (registry) {
+        const sem::ITypeRef *t = rx.typeArg(s.call->getClassType(), "T");
+        if ((oc = t ? const_cast<sem::ITypeRef *>(t)->getClassDecl() : nullptr)) {
+            on = oc->getName();
+        }
+    } else {
+        resolve(orig, oc, on);
+    }
+    resolve(repl, rc, rn);
+    n->setOriginal(oc); n->setOriginalName(on);
+    n->setReplacement(rc); n->setReplacementName(rn);
+    n->setKind(inst ? "inst" : "type");
+    n->setInstPattern(inst ? (path ? rx.constString(path).value_or("*") : "*") : "");
+    n->setCntxt(cntxt);
+    n->setByName(byName);
+    n->setOwner(s.owner);
+    cx.build().add(n, s.call);
+}
+
+/** A SequenceStart for `seq.start(sqr, ...)`. */
+static void startFacet(facet::IExtractContext &cx, const UvmCalls::Site &s) {
+    const facet::IRecognisers &rx = cx.recognise();
+    sem::ITypeRef *t = s.call->getReceiver()->getType();
+    std::string sqr;
+    if (!s.call->getArgs().empty()) {
+        const sem::IExpr *a = unwrap(s.call->getArgs()[0].get());
+        std::optional<std::string> path = rx.endpointPath(a);
+        sqr = path ? *path : (cntxtOf(a) == "null" ? "null" : "");
+    }
+    SequenceStart *n = new SequenceStart();
+    n->setSequence(t ? t->getClassDecl() : nullptr);
+    n->setSequencer(sqr);
+    n->setInPhase(s.method);
+    n->setOwner(s.owner);
+    cx.build().add(n, s.call);
+}
+
+/** A facet for each config_db call, factory override and sequence start of user code. */
+static void extractCalls(facet::IExtractContext &cx) {
+    UvmCalls uc;
+    const_cast<sem::IDesign &>(cx.design()).accept(&uc);
+    for (const UvmCalls::Site &s : uc.sites) {
         if (!cx.step()) {
             return;
         }
-        const auto &args = s.call->getArgs();
-        std::string cntxt, inst = "*", field;
-        if (args.size() >= 3) {
-            cntxt = cntxtOf(args[0].get());
-            inst = rx.constString(args[1].get()).value_or("*");
-            field = rx.constString(args[2].get()).value_or("");
-        }
-        sem::ITypeRef *t = const_cast<sem::ITypeRef *>(rx.typeArg(s.call->getClassType(), "T"));
-        if (s.call->getName() == "set") {
-            ConfigSet *n = new ConfigSet();
-            n->setField(field); n->setInstName(inst); n->setCntxt(cntxt);
-            n->setValueType(t); n->setOwner(s.owner);
-            cx.build().add(n, s.call);
-        } else {
-            ConfigGet *n = new ConfigGet();
-            n->setField(field); n->setInstName(inst); n->setCntxt(cntxt);
-            n->setValueType(t); n->setOwner(s.owner);
-            cx.build().add(n, s.call);
+        switch (s.kind) {
+        case UvmCalls::Kind::Config:   configFacet(cx, s); break;
+        case UvmCalls::Kind::Override: overrideFacet(cx, uc, s); break;
+        case UvmCalls::Kind::Start:    startFacet(cx, s); break;
         }
     }
 }
@@ -383,7 +530,7 @@ public:
                 return;
             }
         }
-        extractConfig(cx);
+        extractCalls(cx);
     }
 };
 

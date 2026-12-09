@@ -68,6 +68,7 @@ struct SchemaLayer {
     const char          *ns;        // the C++ namespace, e.g. "svcheck::facet"
     const rf::Schema    *schema;
     rf::Node            (*classify)(void *root);
+    const char          *module = nullptr;  // the methodology module's name, for its layer
 };
 
 /**
@@ -82,6 +83,13 @@ SemanticLayer installedLayer();
 
 /** Whether class `kind` of the merged schema is the semantic layer's. */
 bool isSemanticClass(uint16_t kind);
+
+/**
+ * The facets class `kind` of the merged schema belongs to: its methodology
+ * module's name for a module's layer (SchemaLayer::module), "" for the core
+ * facets (svcheck::facet), which every module builds; null for any other.
+ */
+const char *facetLayerOf(uint16_t kind);
 
 /**
  * `root`, a node of layer `ns` as its root interface (e.g. a facet::IFacetNode

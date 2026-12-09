@@ -28,6 +28,7 @@
  */
 #pragma once
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 #include "Reflect.h"
@@ -50,6 +51,10 @@ class Rule;
 
 namespace sem {
 class IDesign;
+}
+
+namespace facet {
+class IMethodology;
 }
 
 namespace host {
@@ -86,7 +91,8 @@ public:
      * syntax trees are not roots, and the lowering marks it (`inLibrary`).
      */
     LintCompilation(slang::driver::Driver &driver, SemanticLayer layer,
-        const std::vector<std::string> &libraryDirs);
+        const std::vector<std::string> &libraryDirs,
+        const std::vector<const facet::IMethodology *> *modules = nullptr);
     ~LintCompilation();
 
     /** The roots to lint: the layer's root, when it compiled, then the syntax trees. */
@@ -173,6 +179,27 @@ private:
 
 /** Whether rule `r` needs the compilation (design §3.3), so cannot run without it. */
 bool needsCompilation(const lint::rules::Rule &r);
+
+/**
+ * The methodology modules rule `r` reads (design: methodology API §6): the
+ * modules whose layers hold kinds it matches or tests, and those whose
+ * functions it calls (Overload::module). "" stands for the core facet kinds,
+ * which every module builds.
+ */
+std::set<std::string> neededModules(const lint::rules::Rule &r);
+
+/**
+ * The modules to extract for `rules`: those they need, each after the
+ * modules it depends on; every registered one when a rule needs "".
+ */
+std::vector<const facet::IMethodology *> modulesFor(
+    const std::vector<const lint::rules::Rule *> &rules);
+
+/**
+ * Why rule `r` cannot run on `lc` because a module it needs is absent (not
+ * extracted, or not present in the design); empty when none is.
+ */
+std::string missingModule(const lint::rules::Rule &r, const LintCompilation &lc);
 
 }
 }

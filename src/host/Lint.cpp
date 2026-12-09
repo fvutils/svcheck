@@ -110,7 +110,8 @@ sem::IDesign *LintCompilation::design() const {
 }
 
 LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer layer,
-        const std::vector<std::string> &libraryDirs) : m_impl(new Impl()) {
+        const std::vector<std::string> &libraryDirs,
+        const std::vector<const facet::IMethodology *> *modules) : m_impl(new Impl()) {
     using Clock = std::chrono::steady_clock;
     auto secs = [](Clock::time_point a, Clock::time_point b) {
         return std::chrono::duration<double>(b - a).count();
@@ -297,7 +298,8 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
         m_sv = new SvContext(p.design.get());
         m_context.reset(m_sv);
         auto tExtract = Clock::now();
-        m_sv->setFacets(facet::extractFacets(p.design.get(), facet::methodologies()));
+        m_sv->setFacets(facet::extractFacets(p.design.get(),
+            modules ? *modules : facet::methodologies()));
         m_stats.extractS = secs(tExtract, Clock::now());
         // Each module's facets are a further root, matched as the model is.
         for (const facet::Extracted &e : m_sv->facets()) {
@@ -391,7 +393,75 @@ bool needsCompilation(const lint::rules::Rule &r) {
     auto semantic = [](const lint::rules::KindSet &k) {
         return std::any_of(k.classes.begin(), k.classes.end(), isSemanticClass);
     };
-    return semantic(r.m_match) || semantic(r.m_inside.kind) || semantic(r.m_notInside.kind);
+    return semantic(r.m_match) || semantic(r.m_inside.kind) || semantic(r.m_notInside.kind)
+        || !neededModules(r).empty();
+}
+
+std::set<std::string> neededModules(const lint::rules::Rule &r) {
+    std::set<std::string> out;
+    for (const lint::rules::KindSet *k : {&r.m_match, &r.m_inside.kind, &r.m_notInside.kind}) {
+        for (uint16_t c : k->classes) {
+            if (const char *m = facetLayerOf(c)) {
+                out.insert(m);
+            }
+        }
+    }
+    for (const lint::cel::Overload *o : r.m_calls) {
+        if (!o->module.empty()) {
+            out.insert(o->module);
+        }
+    }
+    return out;
+}
+
+std::vector<const facet::IMethodology *> modulesFor(
+        const std::vector<const lint::rules::Rule *> &rules) {
+    std::set<std::string> names;
+    for (const lint::rules::Rule *r : rules) {
+        std::set<std::string> n = neededModules(*r);
+        names.insert(n.begin(), n.end());
+    }
+    if (names.count("")) {
+        return facet::methodologies();
+    }
+    // With the modules they depend on: extractFacets reads a dependency it
+    // is not given as absent.
+    std::vector<std::string> todo(names.begin(), names.end());
+    while (!todo.empty()) {
+        const facet::IMethodology *m = facet::findMethodology(todo.back());
+        todo.pop_back();
+        for (const char *d : m ? m->info().depends : std::vector<const char *>{}) {
+            if (names.insert(d).second) {
+                todo.push_back(d);
+            }
+        }
+    }
+    std::vector<const facet::IMethodology *> out;
+    for (const facet::IMethodology *m : facet::methodologies()) {
+        if (names.count(m->info().name)) {
+            out.push_back(m);
+        }
+    }
+    return out;
+}
+
+std::string missingModule(const lint::rules::Rule &r, const LintCompilation &lc) {
+    const SvContext *sv = lc.svContext();
+    for (const std::string &name : neededModules(r)) {
+        if (name.empty()) {
+            continue;
+        }
+        bool present = false;
+        if (sv) {
+            for (const facet::Extracted &e : sv->facets()) {
+                present = present || (e.set && name == e.module->info().name);
+            }
+        }
+        if (!present) {
+            return "it needs methodology '" + name + "', not found in this design";
+        }
+    }
+    return "";
 }
 
 }

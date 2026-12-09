@@ -50,6 +50,7 @@ struct Layer {
     const rf::Schema    *schema;
     rf::Node            (*classify)(void *root);
     bool                local;      // its getters report its own kinds and indexes
+    const char          *module = nullptr;  // the methodology module whose layer it is
     uint16_t            cls = 0;
     uint16_t            fld = 0;
     uint16_t            enm = 0;
@@ -347,7 +348,7 @@ void installSchema(SemanticLayer layer) {
             &facet::classifyFacet, true});
     }
     for (const SchemaLayer &a : s_added) {
-        s_layers.push_back(Layer{a.ns, a.schema, a.classify, true});
+        s_layers.push_back(Layer{a.ns, a.schema, a.classify, true, a.module});
     }
 
     // Each layer's indexes start past the earlier layers' (a reference may
@@ -402,6 +403,15 @@ SemanticLayer installedLayer() {
 
 bool isSemanticClass(uint16_t kind) {
     return s_semantic && kind >= 1 && kind <= s_semantic->numClasses;
+}
+
+const char *facetLayerOf(uint16_t kind) {
+    for (const Layer &l : s_layers) {
+        if (l.contains(kind)) {
+            return l.module ? l.module : l.ns == "svcheck::facet" ? "" : nullptr;
+        }
+    }
+    return nullptr;
 }
 
 rf::Node layerNode(const char *ns, void *root) {

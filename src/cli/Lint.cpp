@@ -912,7 +912,25 @@ int runLint(slang::driver::Driver &driver, const LintOptions &opts) {
         }
     }
 
-    host::LintCompilation lc(driver, opts.layer, opts.libraryDirs);
+    // Only the methodology modules the selected rules read are extracted.
+    std::set<std::string> enabledIds;
+    if (const lint::yaml::Node *gs = selRes->get("groups")) {
+        for (const lint::yaml::NodeUP &g : gs->items) {
+            if (const lint::yaml::Node *en = g->get("enabled")) {
+                for (const lint::yaml::NodeUP &id : en->items) {
+                    enabledIds.insert(id->s);
+                }
+            }
+        }
+    }
+    std::vector<const lint::rules::Rule *> selected;
+    for (const lint::rules::Rule *r : engine.ruleList()) {
+        if (enabledIds.count(r->m_id)) {
+            selected.push_back(r);
+        }
+    }
+    std::vector<const facet::IMethodology *> modules = host::modulesFor(selected);
+    host::LintCompilation lc(driver, opts.layer, opts.libraryDirs, &modules);
     (void)driver.reportDiagnostics(/*quiet*/ true);
     for (const std::string &u : lc.unparsed()) {
         errf("svcheck: %s has syntax errors; its findings are not shown\n",
@@ -941,6 +959,13 @@ int runLint(slang::driver::Driver &driver, const LintOptions &opts) {
             + (lc.errors() == 1 ? " error" : " errors");
         for (const lint::rules::Rule *r : engine.ruleList()) {
             if (host::needsCompilation(*r)) {
+                req.kv(r->m_id, why);
+            }
+        }
+    } else {
+        // A rule whose methodology module is absent is not run, not clean.
+        for (const lint::rules::Rule *r : selected) {
+            if (std::string why = host::missingModule(*r, lc); !why.empty()) {
                 req.kv(r->m_id, why);
             }
         }

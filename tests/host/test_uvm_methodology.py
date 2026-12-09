@@ -342,6 +342,88 @@ def test_config_db_calls_are_facets(tmp_path):
 
 
 
+PAIR_TB = """\
+`include "uvm_macros.svh"
+package tb_pkg;
+  import uvm_pkg::*;
+  class my_driver extends uvm_driver;
+    `uvm_component_utils(my_driver)
+    int n, m;
+    virtual bus_if vif;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    task run_phase(uvm_phase phase);
+      void'(uvm_config_db#(int)::get(this, "", "n", n));
+      void'(uvm_config_db#(int)::get(this, "", "missing", m));
+      void'(uvm_config_db#(virtual bus_if)::get(this, "", "vif_0", vif));
+    endtask
+  endclass
+  class my_test extends uvm_test;
+    `uvm_component_utils(my_test)
+    my_driver drv;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void build_phase(uvm_phase phase);
+      drv = my_driver::type_id::create("drv", this);
+      uvm_config_db#(int)::set(this, "drv", "n", 3);
+      uvm_config_db#(int)::set(this, "drv", "unused", 4);
+    endfunction
+  endclass
+endpackage
+interface bus_if; endinterface
+module top;
+  import uvm_pkg::*;
+  bus_if vif();
+  initial begin
+    uvm_config_db#(virtual bus_if)::set(null, "*", "vif_?", vif);
+    run_test();
+  end
+endmodule
+"""
+
+PAIR_RULES = """\
+sv-rules:
+  version: 1
+  rules:
+    - id: UVMT010
+      name: get-pairs
+      tier: suspicious
+      summary: the sets a get could read
+      message: "get ${node.field} <- ${config_sets(node).map(s, s.field).join(',')}"
+      match: { kind: ConfigGet }
+    - id: UVMT011
+      name: orphan-get
+      tier: suspicious
+      summary: a get no set satisfies
+      message: "orphan get ${node.field}"
+      match: { kind: ConfigGet }
+      where: config_sets(node).size() == 0
+    - id: UVMT012
+      name: orphan-set
+      tier: suspicious
+      summary: a set no get reads
+      message: "orphan set ${node.field}"
+      match: { kind: ConfigSet }
+      where: config_gets(node).size() == 0
+"""
+
+
+@pytest.mark.skipif(not os.path.isfile(os.path.join(UVM, "uvm_pkg.sv")),
+                    reason="UVM is not in packages/ (ivpm update)")
+def test_config_sets_and_gets_pair_by_field_name(tmp_path):
+    (tmp_path / "tb.sv").write_text(PAIR_TB)
+    (tmp_path / "r.yaml").write_text(PAIR_RULES)
+    r = svcheck(tmp_path, "+incdir+" + UVM, os.path.join(UVM, "uvm_pkg.sv"), "tb.sv",
+                "--rules", "r.yaml", "--format", "json")
+    msgs = sorted(f["message"] for f in json.loads(r.stdout)["findings"])
+    # `vif_?` is a glob the get's `vif_0` matches.
+    assert msgs == sorted([
+        "get n <- n",
+        "get missing <- ",
+        "get vif_0 <- vif_?",
+        "orphan get missing",
+        "orphan set unused",
+    ]), r.stderr
+
+
 @pytest.mark.skipif(not os.path.isfile(os.path.join(UVM, "uvm_pkg.sv")),
                     reason="UVM is not in packages/ (ivpm update)")
 def test_dump_facets_prints_every_facet_as_json(tmp_path):

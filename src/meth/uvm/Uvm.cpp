@@ -14,6 +14,9 @@
  * FactoryOverride for each factory override, a SequenceStart for each
  * `seq.start(sqr)`.
  *
+ * CEL functions: `config_sets(get)` and `config_gets(set)`, the config_db
+ * calls that pair with one by field name (svcheck-plan P2.8, level 1).
+ *
  * Always registered: compiled into libsvcheck, it adds itself to the
  * methodology registry at load time.
  */
@@ -24,6 +27,11 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "cel/CelFunctions.h"
+#include "cel/CelNode.h"
+#include "cel/CelValue.h"
+#include "run/Context.h"
+#include "run/Walker.h"
 #include "svcheck/facet/IMethodology.h"
 #include "svcheck/facet/Registry.h"
 #include "svcheck/sem/IAssign.h"
@@ -517,6 +525,122 @@ static void extractCalls(facet::IExtractContext &cx) {
     }
 }
 
+//* CEL functions
+
+namespace cel = svcheck::lint::cel;
+namespace rf = svcheck::ast::reflect;
+
+/** `text` against the whole of a uvm_config_db glob: `*` any run, `?` one character. */
+static bool globMatch(std::string_view pat, std::string_view text) {
+    size_t p = 0, t = 0, star = std::string_view::npos, mark = 0;
+    while (t < text.size()) {
+        if (p < pat.size() && (pat[p] == '?' || pat[p] == text[t])) {
+            p++; t++;
+        } else if (p < pat.size() && pat[p] == '*') {
+            star = p++; mark = t;
+        } else if (star != std::string_view::npos) {
+            p = star + 1; t = ++mark;
+        } else {
+            return false;
+        }
+    }
+    while (p < pat.size() && pat[p] == '*') {
+        p++;
+    }
+    return p == pat.size();
+}
+
+/**
+ * Whether a set's and a get's field names can name the same field: either
+ * is a glob the other matches, or either is computed (empty).
+ */
+static bool fieldsPair(const std::string &a, const std::string &b) {
+    return a.empty() || b.empty() || globMatch(a, b) || globMatch(b, a);
+}
+
+/**
+ * The facets of kind `kind` (ConfigSet, ConfigGet) whose field pairs with
+ * `field`, in the facet set `n` is in, in tree order.
+ */
+template <class T> static cel::Value pairedFacets(cel::CallArgs &c, const char *kind,
+                                                  const std::string &field) {
+    auto *ctx = dynamic_cast<const lint::run::Context *>(c.host);
+    uint16_t cls;
+    if (!ctx || !cel::lookupClass(kind, cls)) {
+        return cel::Value::mkList({});
+    }
+    rf::Node at;
+    at.kind = c[0].node.kind;
+    at.ptr = c[0].node.ptr;
+    std::vector<rf::Node> work{ctx->rootOf(at)};
+    cel::ValueList out;
+    uint64_t steps = 1;
+    while (!work.empty()) {
+        rf::Node n = work.back();
+        work.pop_back();
+        if (!n) {
+            continue;
+        }
+        steps++;
+        if (n.kind == cls && fieldsPair(static_cast<T *>(n.ptr)->getField(), field)) {
+            cel::NodeRef r;
+            r.kind = n.kind;
+            r.ptr = n.ptr;
+            out.push_back(cel::Value::mkNode(r));
+        }
+        std::vector<rf::Node> kids;
+        lint::run::Walker::children(n, kids);
+        work.insert(work.end(), kids.rbegin(), kids.rend());
+    }
+    c.steps = steps;
+    return cel::Value::mkList(std::move(out));
+}
+
+static cel::Value configSetsImpl(cel::CallArgs &c) {
+    uint16_t get;
+    if (!cel::lookupClass("ConfigGet", get) || c[0].node.kind != get) {
+        return cel::Value::mkList({});
+    }
+    return pairedFacets<IConfigSet>(c, "ConfigSet",
+        static_cast<IConfigGet *>(c[0].node.ptr)->getField());
+}
+
+static cel::Value configGetsImpl(cel::CallArgs &c) {
+    uint16_t set;
+    if (!cel::lookupClass("ConfigSet", set) || c[0].node.kind != set) {
+        return cel::Value::mkList({});
+    }
+    return pairedFacets<IConfigGet>(c, "ConfigGet",
+        static_cast<IConfigSet *>(c[0].node.ptr)->getField());
+}
+
+static void uvmLib(cel::FunctionRegistry &r) {
+    // The UVM kinds are known when the host's schema is installed; a registry
+    // built without it (the engine's test hooks) types the lists as nodes.
+    uint16_t k;
+    bool kinds = cel::lookupClass("ConfigSet", k);
+    r.add("config_sets_node",
+        kinds ? "config_sets(node) -> list(ConfigSet)" : "config_sets(node) -> list(node)",
+        &configSetsImpl,
+        cel::Cost::Custom,
+        "The `uvm_config_db` sets (`ConfigSet`) a get could read, by field name alone: either name is a "
+        "glob (`*`, `?`) the other matches, or either is computed at run time (`field` "
+        "empty). Scope (`cntxt`, `instName`) is not compared. "
+        "`config_sets(node).size() == 0` on a `ConfigGet` says no set in the design can "
+        "satisfy it. Empty for a node that is not a `ConfigGet`. One step per facet "
+        "visited.")
+        .nullable = true;
+    r.add("config_gets_node",
+        kinds ? "config_gets(node) -> list(ConfigGet)" : "config_gets(node) -> list(node)",
+        &configGetsImpl,
+        cel::Cost::Custom,
+        "The `uvm_config_db` gets (`ConfigGet`) that could read a set, by field name alone, as "
+        "`config_sets`: `config_gets(node).size() == 0` on a `ConfigSet` says no get in "
+        "the design reads it. Empty for a node that is not a `ConfigSet`. One step per "
+        "facet visited.")
+        .nullable = true;
+}
+
 class UvmMethodology : public facet::IMethodology {
 public:
     const facet::ModuleInfo &info() const override {
@@ -529,6 +653,8 @@ public:
         static const facet::ModuleLayer ml{"svcheck::uvm", &uvmSchema(), &classifyUvm};
         return &ml;
     }
+
+    void (*functions() const)(cel::FunctionRegistry &r) override { return &uvmLib; }
 
     facet::Detection detect(const sem::IDesign &d) const override {
         facet::Detection det;

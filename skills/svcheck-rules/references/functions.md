@@ -605,3 +605,15 @@ The statements that run before the one holding the node, straight-line: those ea
 - `after(node) -> list(Stmt)`
 
 The statements that run after the one holding the node, straight-line: those later in its block, in order, then those later in each enclosing block, up to the subroutine or process. As `before`, only sequential blocks count. `after(run_test_call).size() > 0` says code follows `run_test()`. One step per owner visited and per statement returned.
+
+### `config_sets`
+
+- `config_sets(node) -> list(ConfigSet)`
+
+The `uvm_config_db` sets (`ConfigSet`) a get could read, by field name alone: either name is a glob (`*`, `?`) the other matches, or either is computed at run time (`field` empty). Scope (`cntxt`, `instName`) is not compared. `config_sets(node).size() == 0` on a `ConfigGet` says no set in the design can satisfy it. Empty for a node that is not a `ConfigGet`. One step per facet visited.
+
+### `config_gets`
+
+- `config_gets(node) -> list(ConfigGet)`
+
+The `uvm_config_db` gets (`ConfigGet`) that could read a set, by field name alone, as `config_sets`: `config_gets(node).size() == 0` on a `ConfigSet` says no get in the design reads it. Empty for a node that is not a `ConfigSet`. One step per facet visited.

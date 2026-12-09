@@ -34,8 +34,10 @@ generate the model (``svcheck::sem``, module ``svcheck.sem``); a facet layer
 passes its own ``-namespace``/``-name``/``-package`` and a ``-refdir NS=DIR``
 for each layer its YAML names (``sem::Class``). Every layer's ids start at 1
 here: the host shifts a layer other than the model when it installs it, so the
-id base is not a parameter. pyastbuilder takes ``-refdir`` in gen-cpp only so
-far; gen-reflect and gen-pyext reject it.
+id base is not a parameter. With ``-refdir``, gen-reflect marks a field typed
+in another layer with ``ref = "NS::Name"`` and that layer's index, and leaves
+its nodes unclassified (kind 0) for the host; gen-pyext gives such a field no
+accessor. Both need pyastbuilder c1588f8 or later.
 
 Usage: gen_sem_model.py [-namespace NS] [-name NAME] [-package PKG]
                         [-libname LIB] [-refdir NS=DIR ...]

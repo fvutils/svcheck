@@ -26,6 +26,7 @@
 #include "SvContext.h"
 #include "SvLib.h"
 #include "Syntax.h"
+#include "svcheck/facet/Registry.h"
 #include "reflect/Reflect.h"
 #include "svcheck/sem/IBlock.h"
 #include "svcheck/sem/ICall.h"
@@ -764,6 +765,13 @@ void registerSvLib(cel::FunctionRegistry &r) {
         "`after(run_test_call).size() > 0` says code follows `run_test()`. One step per "
         "owner visited and per statement returned.")
         .nullable = true;
+}
+
+void installHostLibs() {
+    cel::setHostLib(&registerSvLib);
+    for (const facet::IMethodology *m : facet::methodologies()) {
+        cel::addHostLib(m->functions(), m->info().name);
+    }
 }
 
 }

@@ -769,7 +769,7 @@ void printStatistics(const std::vector<Finding> &found, bool toErr) {
 
 int runLint(slang::driver::Driver &driver, const LintOptions &opts) {
     host::installSchema(opts.layer);
-    lint::cel::setHostLib(&host::registerSvLib);
+    host::installHostLibs();
 
     Config cfg;
     if (!opts.config.empty()) {

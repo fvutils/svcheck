@@ -19,6 +19,7 @@
 
 namespace svcheck {
 namespace ast { namespace reflect { struct Schema; } }
+namespace lint { namespace cel { class FunctionRegistry; } }
 namespace facet {
 
 constexpr uint32_t kApiVersion = 1;
@@ -59,6 +60,12 @@ public:
 
     /** The module's own layer, or null when it has only core kinds. */
     virtual const ast::reflect::Schema *schema() const { return nullptr; }
+
+    /**
+     * Registers the module's CEL functions (cel::addHostLib; each is tagged
+     * with the module, so a rule calling one needs it), or null for none.
+     */
+    virtual void (*functions() const)(lint::cel::FunctionRegistry &r) { return nullptr; }
 
     virtual Detection detect(const sem::IDesign &d) const = 0;
     /** Level 1: per-type facets, into cx.build(). */

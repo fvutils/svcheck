@@ -71,7 +71,7 @@ static int serveTestHooks(int argc, char** argv) {
     // Before any hook: the engine indexes the schema, and builds the
     // function registry, on first use.
     svcheck::host::installSchema(layer);
-    svcheck::lint::cel::setHostLib(&svcheck::host::registerSvLib);
+    svcheck::host::installHostLibs();
     svcheck::lint::LintTestHooks hooks;
     // The snippet hooks take a source with syntax errors; examples may not.
     hooks.setParser(svcheck::host::hookParser(svcheck::host::hostCompiler(layer, uvmDir, false)));

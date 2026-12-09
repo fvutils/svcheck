@@ -35,8 +35,15 @@
 namespace svcheck {
 namespace host {
 
-/** Registers the library; give it to cel::setHostLib() before the registry is first used. */
+/** Registers the library (installHostLibs() sets it). */
 void registerSvLib(lint::cel::FunctionRegistry &r);
+
+/**
+ * Sets the host's function libraries: this one, then each registered
+ * methodology module's (facet::methodologies(), IMethodology::functions),
+ * tagged with the module. Call before the registry is first used.
+ */
+void installHostLibs();
 
 }
 }

@@ -106,6 +106,9 @@ struct Overload {
     std::string         group;
     // "cel": CEL's standard library; otherwise the host library's name.
     std::string         library;
+    // The methodology module whose facets the function reads ("uvm"); empty
+    // for the standard and host libraries. A rule calling it needs the module.
+    std::string         module;
     std::string         doc;
     std::string         display;            // "string.contains(string) -> bool"
     // False: accepted by the evaluator (the conformance suite uses it) but
@@ -155,6 +158,7 @@ public:
     //* level and scope set here apply to the entries added after them.
     void group(const std::string &name) { m_group = name; }
     void library(const std::string &name) { m_library = name; }
+    void module(const std::string &name) { m_module = name; }
     void level(Level l, Scope s) { m_level = l; m_scope = s; }
 
     /**
@@ -175,6 +179,7 @@ private:
     std::unordered_map<std::string, std::vector<const Overload *>>      m_by_name;
     std::string                                                         m_group;
     std::string                                                         m_library = "cel";
+    std::string                                                         m_module;
     Level                                                               m_level = Level::L0;
     Scope                                                               m_scope = Scope::File;
 };
@@ -183,13 +188,21 @@ private:
 void registerStdLib(FunctionRegistry &r);
 
 /**
- * The host's function library (svcheck-plan P1.1; pssparser C9.2): it
- * registers its functions after the standard library's, under its own
- * library() name. Set it before the registry is first used (a rule load,
- * a check or an evaluation); the registry is built once.
+ * The host's function libraries (svcheck-plan P1.1; pssparser C9.2): they
+ * register their functions after the standard library's, in order, each
+ * under its own library() name (and module(), for a methodology module's).
+ * Set them before the registry is first used (a rule load, a check or an
+ * evaluation); the registry is built once.
+ *
+ * setHostLib: the host's own library, first in the list (replacing an
+ * earlier one); addHostLib: a further library after it, once however often
+ * it is added. With `module` (a methodology module's library), its
+ * functions are tagged with it (Overload::module) and its library() name
+ * starts as the module's.
  */
 using HostLibFn = void (*)(FunctionRegistry &r);
 void setHostLib(HostLibFn fn);
+void addHostLib(HostLibFn fn, const std::string &module = "");
 
 /** A double as string(double) gives it: Go's shortest 'g' form ("1e+06"). */
 std::string formatDouble(double d);

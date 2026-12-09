@@ -106,7 +106,7 @@ public:
             ok = rc < 0 && c->m_driver.processOptions();
             if (ok) {
                 host::installSchema(lint.layer);
-                lint::cel::setHostLib(&host::registerSvLib);
+                host::installHostLibs();
                 (void)c->m_driver.parseAllSources();
                 c->m_lc.reset(new host::LintCompilation(c->m_driver, lint.layer,
                     lint.libraryDirs));

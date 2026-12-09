@@ -15,6 +15,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
 #include <cctype>
 #include <stdexcept>
 #include "CelFunctions.h"
@@ -162,11 +163,19 @@ bool Overload::admits(const Value *target, const Value *args, size_t n) const {
 namespace {
 
 HostLibFn s_hostLib = nullptr;
+std::vector<std::pair<HostLibFn, std::string>> s_moreLibs;
 
 }
 
 void setHostLib(HostLibFn fn) {
     s_hostLib = fn;
+}
+
+void addHostLib(HostLibFn fn, const std::string &module) {
+    if (fn && std::find_if(s_moreLibs.begin(), s_moreLibs.end(),
+            [fn](const auto &l) { return l.first == fn; }) == s_moreLibs.end()) {
+        s_moreLibs.emplace_back(fn, module);
+    }
 }
 
 const FunctionRegistry &FunctionRegistry::get() {
@@ -180,6 +189,13 @@ FunctionRegistry::FunctionRegistry() {
     registerStdLib(*this);
     if (s_hostLib) {
         s_hostLib(*this);
+    }
+    for (const auto &[fn, module] : s_moreLibs) {
+        m_module = module;
+        if (!module.empty()) {
+            m_library = module;
+        }
+        fn(*this);
     }
 }
 
@@ -239,6 +255,7 @@ Overload &FunctionRegistry::add(const char *id, const char *sig, Impl impl, Cost
     o->doc = doc;
     o->group = m_group;
     o->library = m_library;
+    o->module = m_module;
     o->level = m_level;
     o->scope = m_scope;
 
@@ -293,6 +310,7 @@ Overload &FunctionRegistry::macro(const char *id, const char *function, const ch
     o->doc = doc;
     o->group = m_group;
     o->library = m_library;
+    o->module = m_module;
     o->level = m_level;
     o->scope = m_scope;
     m_by_name[o->function].push_back(o.get());

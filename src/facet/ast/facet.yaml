@@ -283,6 +283,7 @@ classes:
             types: the component types
             connections: the connections, per type
             bindings: the bindings
+            nodes: the module's own kinds (IFacetBuilder::add)
     data:
     - methodology:
         type: string
@@ -299,3 +300,5 @@ classes:
         type: list<UP<Connection>>
     - bindings:
         type: list<UP<Binding>>
+    - nodes:
+        type: list<UP<FacetNode>>

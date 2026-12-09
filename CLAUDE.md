@@ -189,6 +189,9 @@ it after a build, or the tests see the old binary. The wheel build runs the venv
 (`packages/python/bin`), while `cmake --build` runs the one in `build/CMakeCache.txt`
 (`/usr/bin/ninja`); the two read each other's logs as changed commands, so each switch rebuilds
 everything. Build with `packages/python/bin/ninja -C build` instead.
+The wheel build's ninja runs `-j os.cpu_count()` (all the host's cores, whatever the CPU
+affinity), which can exhaust a memory-capped job; on such a machine build first with
+`packages/python/bin/ninja -C build -j1`, so the `uv pip install` has nothing left to compile.
 
 - The CMake configure must stay offline: slang's FetchContent deps are supplied from
   `packages/` (`FETCHCONTENT_SOURCE_DIR_*`, `FETCHCONTENT_FULLY_DISCONNECTED`). A new slang

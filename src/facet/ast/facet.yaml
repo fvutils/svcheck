@@ -76,6 +76,7 @@ classes:
     - certainty:
         type: Certainty
         is_ctor: false
+        init: Certainty::Certain
 
 - Havoc:
     super: FacetNode

@@ -17,6 +17,7 @@
  */
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -34,6 +35,7 @@
 #include "Config.h"
 #include "Query.h"
 #include "../host/Lint.h"
+#include "Schema.h"
 #include "cel/CelFunctions.h"
 #include "rules/BuiltinRules.h"
 #include "rules/RuleLoader.h"
@@ -43,6 +45,7 @@
 #include "yaml/YamlDoc.h"
 #include "slang/driver/Driver.h"
 #include "slang/syntax/SyntaxTree.h"
+#include "svcheck/facet/IMethodology.h"
 #include "svcheck/sem/IDecl.h"
 #include "svcheck/sem/IDesign.h"
 #include "svcheck/sem/IUnit.h"
@@ -560,6 +563,137 @@ int printContexts(lint::LintEngine &engine, host::LintCompilation &lc,
     return 0;
 }
 
+// The field `name` of node `n`'s class or a base class; null when none.
+const rf::FieldInfo *fieldNamed(uint16_t kind, const char *name) {
+    for (uint16_t c=kind; c; c=rf::classes[c].super) {
+        const rf::ClassInfo &ci = rf::classes[c];
+        for (uint16_t f=ci.firstField; f<ci.firstField+ci.numFields; f++) {
+            if (std::strcmp(rf::fields[f].name, name) == 0) {
+                return &rf::fields[f];
+            }
+        }
+    }
+    return nullptr;
+}
+
+// A referenced node, by its name: qname, else name, else key, else its class.
+std::string refName(const rf::Node &n) {
+    for (const char *name : {"qname", "name", "key"}) {
+        const rf::FieldInfo *f = fieldNamed(n.kind, name);
+        if (f && f->type == rf::FieldType::String && f->get) {
+            return std::string(f->get(n.ptr, n.kind).str());
+        }
+    }
+    return std::string("<") + rf::classes[n.kind].name + ">";
+}
+
+void dumpNode(JsonWriter &w, const rf::Node &n);
+
+// One reflected value; an owned node nests, a referenced one is its name.
+void dumpValue(JsonWriter &w, const rf::Value &v, bool owned) {
+    using K = rf::Value::Kind;
+    switch (v.kind) {
+        case K::Absent: w.valueNull(); break;
+        case K::Bool: w.value(v.b); break;
+        case K::Int: w.value(v.i); break;
+        case K::Uint: w.value(v.u); break;
+        case K::Float: w.value(v.d); break;
+        case K::String: w.value(std::string(v.str())); break;
+        case K::Enum: {
+            const rf::EnumInfo &e = rf::enums[v.type];
+            if (v.i >= 0 && v.i < e.numValues) {
+                w.value(e.values[v.i]);
+            } else {
+                w.value(v.i);
+            }
+            break;
+        }
+        case K::Flags: w.value(v.i); break;
+        case K::Struct: {
+            const rf::StructInfo &si = rf::structs[v.type];
+            w.beginObject();
+            for (uint16_t i=0; i<si.numFields; i++) {
+                w.key(si.fields[i].name);
+                dumpValue(w, si.fields[i].get(v.st), false);
+            }
+            w.endObject();
+            break;
+        }
+        case K::Node:
+            if (!v.n) {
+                w.valueNull();
+            } else if (owned) {
+                dumpNode(w, v.n);
+            } else {
+                w.value(refName(v.n));
+            }
+            break;
+        case K::List: {
+            uint32_t sz = rf::listSize(v);
+            w.beginArray();
+            for (uint32_t i=0; i<sz; i++) {
+                dumpValue(w, rf::listAt(v, i), owned);
+            }
+            w.endArray();
+            break;
+        }
+    }
+}
+
+// A node as {"class": ..., <field>: ...}, base class fields first.
+void dumpNode(JsonWriter &w, const rf::Node &n) {
+    w.beginObject().key("class").value(rf::classes[n.kind].name);
+    std::vector<uint16_t> chain;
+    for (uint16_t c=n.kind; c; c=rf::classes[c].super) {
+        chain.insert(chain.begin(), c);
+    }
+    for (uint16_t c : chain) {
+        const rf::ClassInfo &ci = rf::classes[c];
+        for (uint16_t fi=ci.firstField; fi<ci.firstField+ci.numFields; fi++) {
+            const rf::FieldInfo &f = rf::fields[fi];
+            if (f.type == rf::FieldType::List && f.size && f.at) {
+                w.key(f.name).beginArray();
+                uint32_t sz = f.size(n.ptr, n.kind);
+                for (uint32_t i=0; i<sz; i++) {
+                    rf::Value v = f.at(n.ptr, n.kind, i);
+                    // Listed here, owned elsewhere: by name, as a reference.
+                    dumpValue(w, v, f.owned && !v.borrowed);
+                }
+                w.endArray();
+            } else if (f.type != rf::FieldType::Map && f.get) {
+                w.key(f.name);
+                dumpValue(w, f.get(n.ptr, n.kind), f.owned);
+            }
+        }
+    }
+    w.endObject();
+}
+
+// `--dump-facets`: each methodology module's facets, as JSON.
+int printFacets(host::LintCompilation &lc) {
+    host::SvContext *sv = lc.svContext();
+    if (!sv) {
+        errf("svcheck: no facets: %s\n", lc.errors()
+            ? ("the compilation has " + std::to_string(lc.errors()) + " errors").c_str()
+            : "facets are extracted from the curated model (--semantic=model)");
+        return 1;
+    }
+    JsonWriter w;
+    w.beginObject().key("modules").beginArray();
+    for (const facet::Extracted &e : sv->facets()) {
+        if (!e.set) {
+            continue;
+        }
+        w.beginObject().key("name").value(e.module->info().name).key("facets");
+        dumpNode(w, host::layerNode("svcheck::facet",
+            static_cast<facet::IFacetNode *>(e.set.get())));
+        w.endObject();
+    }
+    w.endArray().endObject();
+    outf("%s\n", w.str().c_str());
+    return 0;
+}
+
 }
 
 bool isFormat(const std::string &name) {
@@ -804,6 +938,17 @@ int runLint(slang::driver::Driver &driver, const LintOptions &opts) {
             errf("svcheck: --preset needs the model (not --semantic=none)\n");
             return 2;
         }
+    }
+
+    if (opts.dumpFacets) {
+        // Every module's facets, whatever the rules read.
+        if (!driver.processOptions()) {
+            return 2;
+        }
+        (void)driver.parseAllSources();
+        host::LintCompilation lc(driver, opts.layer, opts.libraryDirs, nullptr);
+        (void)driver.reportDiagnostics(/*quiet*/ true);
+        return printFacets(lc);
     }
 
     lint::LintEngine engine;

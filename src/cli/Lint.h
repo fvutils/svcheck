@@ -56,6 +56,7 @@ struct LintOptions {
     host::SemanticLayer         layer = host::SemanticLayer::Model;
     std::vector<std::string>    libraryDirs;    // code under these is library code
     bool                        contexts = false;   // print units, not findings
+    bool                        dumpFacets = false; // print the modules' facets as JSON
     bool                        stats = false;      // where the time and memory went
 
     // Selection and policy (P2.3).

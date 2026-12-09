@@ -150,6 +150,9 @@ int parseArgs(driver::Driver& driver, std::vector<std::string> args, LintOptions
                        "it: on stderr, or as 'stats' in the JSON output");
     driver.cmdLine.add("--contexts", contexts, "Print each unit the rules' classifiers find, "
                        "with its labels and their evidence, instead of findings");
+    std::optional<bool> dumpFacets;
+    driver.cmdLine.add("--dump-facets", dumpFacets, "Print the facets every methodology "
+                       "module extracts (UVM, ...), as JSON, instead of findings");
 
     // Selection and policy (svcheck-plan P2.3).
     std::optional<std::string> config, profile, explain, uvm, preset;
@@ -251,6 +254,7 @@ int parseArgs(driver::Driver& driver, std::vector<std::string> args, LintOptions
         return 2;
     }
     lint.contexts = contexts == true;
+    lint.dumpFacets = dumpFacets == true;
     lint.stats = stats == true;
     return -1;
 }
@@ -265,7 +269,7 @@ int main(int argc, char** argv) {
     int rc = parseArgs(driver, std::vector<std::string>(argv, argv + argc), lint, dumpDiags);
     if (rc >= 0)
         return rc;
-    bool linting = !lint.rules.empty() || lint.contexts || !lint.config.empty() ||
+    bool linting = !lint.rules.empty() || lint.contexts || lint.dumpFacets || !lint.config.empty() ||
                    !lint.preset.empty() ||
                    !lint.profile.empty() || !lint.select.empty() || !lint.ignore.empty() ||
                    lint.query();

@@ -214,5 +214,10 @@ Queries
    built-in UVM pack's classifiers (agent, env, test, tb-top, seq-lib,
    regmodel, base-lib, on the ``unit`` axis) take part when the selection
    runs one of its rules (``--select SVCHK-UVM``), as they do in a run.
+``--dump-facets``
+   The facets every methodology module extracts (UVM: component types,
+   the instance tree, config_db calls, overrides, sequence starts), as JSON:
+   ``{"modules": [{"name", "facets"}]}``, each facet an object with its
+   ``class`` and fields. A reference prints its target's name. Needs no rules.
 ``--statistics``, ``--stats``
    Findings per code; where the time and memory went.

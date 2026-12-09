@@ -341,6 +341,30 @@ def test_config_db_calls_are_facets(tmp_path):
     ]), r.stderr
 
 
+
+@pytest.mark.skipif(not os.path.isfile(os.path.join(UVM, "uvm_pkg.sv")),
+                    reason="UVM is not in packages/ (ivpm update)")
+def test_dump_facets_prints_every_facet_as_json(tmp_path):
+    (tmp_path / "tb.sv").write_text(CONFIG_TB)
+    r = svcheck(tmp_path, "+incdir+" + UVM, os.path.join(UVM, "uvm_pkg.sv"), "tb.sv",
+                "--dump-facets")
+    assert r.returncode == 0, r.stderr
+    mods = json.loads(r.stdout)["modules"]
+    assert [m["name"] for m in mods] == ["uvm"]
+    fs = mods[0]["facets"]
+    assert fs["class"] == "FacetSet" and fs["certainty"] == "Certain"
+    # References print the target's name; owned nodes nest.
+    assert sorted((t["cls"], t["roles"]) for t in fs["types"]) == [
+        ("tb_pkg::my_driver", ["driver"]), ("tb_pkg::my_test", ["test"])]
+    insts = fs["roots"][0]["instances"]
+    assert [(i["path"], i["parent"], i["type"]) for i in insts] == [
+        ("uvm_test_top", None, "type:tb_pkg::my_test"),
+        ("uvm_test_top.drv", "uvm_test_top", "type:tb_pkg::my_driver")]
+    sets = [(n["cntxt"], n["instName"], n["field"], n["owner"])
+            for n in fs["nodes"] if n["class"] == "ConfigSet"]
+    assert ("this", "drv", "n", "tb_pkg::my_test") in sets
+
+
 OVERRIDE_TB = """\
 `include "uvm_macros.svh"
 package tb_pkg;

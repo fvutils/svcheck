@@ -15,10 +15,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 #include "Schema.h"
 #include "SemModel.h"
@@ -41,62 +43,233 @@ struct Merged {
     std::vector<std::vector<rf::StructFieldInfo>>   structFields;
 };
 
-Merged s_merged;
-const rf::Schema *s_first = nullptr;
-const rf::Schema *s_second = nullptr;
+// A layer of the merged schema and where its indexes start there.
+struct Layer {
+    std::string         ns;
+    const rf::Schema    *schema;
+    rf::Node            (*classify)(void *root);
+    bool                local;      // its getters report its own kinds and indexes
+    uint16_t            cls = 0;
+    uint16_t            fld = 0;
+    uint16_t            enm = 0;
+    uint16_t            st = 0;
 
-bool inFirst(const rf::Node &n) {
-    return s_first && n.kind >= 1 && n.kind <= s_first->numClasses;
+    bool contains(uint16_t kind) const {
+        return kind > cls && kind <= cls + schema->numClasses;
+    }
+};
+
+Merged s_merged;
+std::vector<SchemaLayer> s_added;
+std::vector<Layer> s_layers;        // fixed at install; [0] the semantic layer when there is one
+const rf::Schema *s_semantic = nullptr;
+
+// A local layer's getters that need their results shifted (a base past 0,
+// or a reference to another layer) are called through these wrappers, one
+// per wrapped field: the engine's getters carry no context of their own.
+constexpr size_t MaxWrapped = 512;
+
+struct Wrap {
+    const Layer         *layer;
+    const Layer         *ref;       // the layer `ref` names; null when none
+    rf::FieldInfo       field;
+};
+
+struct StructWrap {
+    const Layer         *layer;
+    const Layer         *ref;
+    rf::StructFieldInfo field;
+};
+
+Wrap s_wraps[MaxWrapped];
+size_t s_numWraps = 0;
+StructWrap s_structWraps[MaxWrapped];
+size_t s_numStructWraps = 0;
+
+// A value read from `l`'s getters, in the merged schema's kinds and indexes.
+rf::Value shift(const Layer &l, const Layer *ref, rf::Value v) {
+    const Layer &t = ref ? *ref : l;
+    switch (v.kind) {
+    case rf::Value::Kind::Node:
+        if (ref) {
+            // gen-reflect leaves a reference set's nodes unclassified (kind 0)
+            if (v.n.ptr) {
+                v.n = ref->classify(v.n.ptr);
+                if (v.n.kind && ref->local) {
+                    v.n.kind += ref->cls;
+                }
+            }
+        } else if (v.n.kind) {
+            v.n.kind += l.cls;
+        }
+        break;
+    case rf::Value::Kind::Enum:
+    case rf::Value::Kind::Flags:
+        v.type += t.enm;
+        break;
+    case rf::Value::Kind::Struct:
+        v.type += t.st;
+        break;
+    default:
+        break;
+    }
+    return v;
+}
+
+uint16_t localKind(const Layer &l, uint16_t kind) {
+    return static_cast<uint16_t>(kind - l.cls);
+}
+
+template <size_t I> rf::Value wrapGet(void *obj, uint16_t kind) {
+    const Wrap &w = s_wraps[I];
+    return shift(*w.layer, w.ref, w.field.get(obj, localKind(*w.layer, kind)));
+}
+
+template <size_t I> uint32_t wrapSize(void *obj, uint16_t kind) {
+    const Wrap &w = s_wraps[I];
+    return w.field.size(obj, localKind(*w.layer, kind));
+}
+
+template <size_t I> rf::Value wrapAt(void *obj, uint16_t kind, uint32_t idx) {
+    const Wrap &w = s_wraps[I];
+    return shift(*w.layer, w.ref, w.field.at(obj, localKind(*w.layer, kind), idx));
+}
+
+template <size_t I> rf::Value wrapStructGet(const void *st) {
+    const StructWrap &w = s_structWraps[I];
+    return shift(*w.layer, w.ref, w.field.get(st));
+}
+
+using GetFn = rf::Value (*)(void *, uint16_t);
+using SizeFn = uint32_t (*)(void *, uint16_t);
+using AtFn = rf::Value (*)(void *, uint16_t, uint32_t);
+using StructGetFn = rf::Value (*)(const void *);
+
+template <size_t... I> std::array<GetFn, MaxWrapped> getFns(std::index_sequence<I...>) {
+    return {{&wrapGet<I>...}};
+}
+template <size_t... I> std::array<SizeFn, MaxWrapped> sizeFns(std::index_sequence<I...>) {
+    return {{&wrapSize<I>...}};
+}
+template <size_t... I> std::array<AtFn, MaxWrapped> atFns(std::index_sequence<I...>) {
+    return {{&wrapAt<I>...}};
+}
+template <size_t... I> std::array<StructGetFn, MaxWrapped> structGetFns(std::index_sequence<I...>) {
+    return {{&wrapStructGet<I>...}};
+}
+
+[[noreturn]] void fail(const std::string &msg) {
+    std::fprintf(stderr, "svcheck: %s\n", msg.c_str());
+    std::abort();
+}
+
+const Layer *layerAt(uint16_t kind) {
+    for (const Layer &l : s_layers) {
+        if (l.contains(kind)) {
+            return &l;
+        }
+    }
+    return nullptr;
 }
 
 bool location(const rf::Node &n, ast::Location &loc) {
-    const rf::Schema *s = inFirst(n) ? s_first : s_second;
-    if (!s || !s->location) {
+    const Layer *l = layerAt(n.kind);
+    if (!l || !l->schema->location) {
         loc = ast::Location();
         return false;
     }
-    return s->location(n, loc);
+    if (!l->local) {
+        return l->schema->location(n, loc);
+    }
+    rf::Node ln = n;
+    ln.kind = localKind(*l, n.kind);
+    return l->schema->location(ln, loc);
 }
 
 bool nameLocation(const rf::Node &n, ast::Location &loc) {
-    const rf::Schema *s = inFirst(n) ? s_first : s_second;
-    if (!s || !s->nameLocation) {
+    const Layer *l = layerAt(n.kind);
+    if (!l || !l->schema->nameLocation) {
         loc = ast::Location();
         return false;
     }
-    return s->nameLocation(n, loc);
+    if (!l->local) {
+        return l->schema->nameLocation(n, loc);
+    }
+    rf::Node ln = n;
+    ln.kind = localKind(*l, n.kind);
+    return l->schema->nameLocation(ln, loc);
 }
 
-uint16_t shiftedTarget(const rf::FieldInfo &f, uint16_t cls, uint16_t enm, uint16_t st) {
-    rf::FieldType t = (f.type == rf::FieldType::List) ? f.elem : f.type;
-    switch (t) {
-    case rf::FieldType::Node: return f.target + cls;
+// The layer a field's `ref` ("NS::Name") names: NS is the layer's namespace
+// or its trailing part ("sem" for svcheck::sem).
+const Layer *refLayer(const Layer &from, const char *ref) {
+    if (!ref) {
+        return nullptr;
+    }
+    std::string r(ref);
+    size_t sep = r.rfind("::");
+    std::string ns = (sep == std::string::npos) ? std::string() : r.substr(0, sep);
+    for (const Layer &l : s_layers) {
+        bool match = (l.ns == ns) || (l.ns.size() > ns.size() + 2
+            && l.ns.compare(l.ns.size() - ns.size() - 2, std::string::npos, "::" + ns) == 0);
+        if (match && &l != &from) {
+            if (!l.classify) {
+                fail("layer '" + l.ns + "' cannot be referenced (no classify), "
+                    "but layer '" + from.ns + "' names " + r);
+            }
+            return &l;
+        }
+    }
+    fail("layer '" + from.ns + "' names " + r + ", whose layer is not installed");
+}
+
+uint16_t shiftedTarget(rf::FieldType type, uint16_t target, const Layer &l) {
+    switch (type) {
+    case rf::FieldType::Node: return target + l.cls;
     case rf::FieldType::Enum:
-    case rf::FieldType::Flags: return f.target + enm;
-    case rf::FieldType::Struct: return f.target + st;
-    default: return f.target;
+    case rf::FieldType::Flags: return target + l.enm;
+    case rf::FieldType::Struct: return target + l.st;
+    default: return target;
     }
 }
 
-// Appends `s` to the merged tables, its indexes shifted past what is there.
-void append(const rf::Schema &s) {
+bool needsWrap(const Layer &l, const char *ref) {
+    return l.local && (ref || l.cls || l.enm || l.st);
+}
+
+// Appends `l`'s tables to the merged ones, its indexes shifted by its bases.
+void append(const Layer &l) {
+    static const std::array<GetFn, MaxWrapped> gets = getFns(std::make_index_sequence<MaxWrapped>());
+    static const std::array<SizeFn, MaxWrapped> sizes = sizeFns(std::make_index_sequence<MaxWrapped>());
+    static const std::array<AtFn, MaxWrapped> ats = atFns(std::make_index_sequence<MaxWrapped>());
+    static const std::array<StructGetFn, MaxWrapped> structGets =
+        structGetFns(std::make_index_sequence<MaxWrapped>());
     Merged &m = s_merged;
-    uint16_t cls = static_cast<uint16_t>(m.classes.size() - 1);
-    uint16_t fld = static_cast<uint16_t>(m.fields.size());
-    uint16_t enm = static_cast<uint16_t>(m.enums.size());
-    uint16_t st = static_cast<uint16_t>(m.structs.size());
+    const rf::Schema &s = *l.schema;
     for (uint16_t i=1; i<=s.numClasses; i++) {
         rf::ClassInfo c = s.classes[i];
         if (c.super) {
-            c.super += cls;
+            c.super += l.cls;
         }
-        c.firstField += fld;
+        c.firstField += l.fld;
         m.classes.push_back(c);
     }
     for (uint16_t i=0; i<s.numFields; i++) {
         rf::FieldInfo f = s.fields[i];
-        f.owner += cls;
-        f.target = shiftedTarget(f, cls, enm, st);
+        const Layer *ref = refLayer(l, f.ref);
+        f.owner += l.cls;
+        f.target = shiftedTarget((f.type == rf::FieldType::List) ? f.elem : f.type,
+            f.target, ref ? *ref : l);
+        if (needsWrap(l, f.ref)) {
+            if (s_numWraps == MaxWrapped) {
+                fail("more than " + std::to_string(MaxWrapped) + " fields in shifted layers");
+            }
+            size_t w = s_numWraps++;
+            s_wraps[w] = Wrap{&l, ref, s.fields[i]};
+            f.get = f.get ? gets[w] : nullptr;
+            f.size = f.size ? sizes[w] : nullptr;
+            f.at = f.at ? ats[w] : nullptr;
+        }
         m.fields.push_back(f);
     }
     for (uint16_t i=0; i<s.numEnums; i++) {
@@ -106,13 +279,27 @@ void append(const rf::Schema &s) {
         const rf::StructInfo &si = s.structs[i];
         std::vector<rf::StructFieldInfo> sf(si.fields, si.fields + si.numFields);
         for (rf::StructFieldInfo &f : sf) {
+            const Layer *ref = refLayer(l, f.ref);
             if (f.type == rf::FieldType::Enum || f.type == rf::FieldType::Flags) {
-                f.target += enm;
+                f.target += (ref ? *ref : l).enm;
+            }
+            if (needsWrap(l, f.ref) && f.get) {
+                if (s_numStructWraps == MaxWrapped) {
+                    fail("more than " + std::to_string(MaxWrapped)
+                        + " struct fields in shifted layers");
+                }
+                size_t w = s_numStructWraps++;
+                s_structWraps[w] = StructWrap{&l, ref, f};
+                f.get = structGets[w];
             }
         }
         m.structFields.push_back(std::move(sf));
         m.structs.push_back(rf::StructInfo{si.name, si.numFields, nullptr});
     }
+}
+
+rf::Node classifySem(void *root) {
+    return semNode(static_cast<sem::ISemNode *>(root));
 }
 
 }
@@ -128,26 +315,54 @@ bool semanticLayerOf(const std::string &name, SemanticLayer &layer) {
     return true;
 }
 
+void addSchemaLayer(const SchemaLayer &l) {
+    if (rf::installed()) {
+        fail(std::string("layer '") + l.ns + "' added after the schema was installed");
+    }
+    s_added.push_back(l);
+}
+
 void installSchema(SemanticLayer layer) {
     if (rf::installed()) {
         return;
     }
     s_layer = layer;
     switch (layer) {
-    case SemanticLayer::Model: s_first = &semModelSchema(); break;
-    case SemanticLayer::None: s_first = nullptr; break;
+    case SemanticLayer::Model: s_semantic = &semModelSchema(); break;
+    case SemanticLayer::None: s_semantic = nullptr; break;
     }
-    s_second = &syntaxSchema();
+
+    // Fixed before any is appended: wrappers and refs point into it.
+    s_layers.reserve(s_added.size() + 2);
+    if (s_semantic) {
+        s_layers.push_back(Layer{"svcheck::sem", s_semantic, &classifySem, true});
+    }
+    s_layers.push_back(Layer{"svcheck::syntax", &syntaxSchema(), nullptr, false});
+    const Layer *syntax = &s_layers.back();
+    for (const SchemaLayer &a : s_added) {
+        s_layers.push_back(Layer{a.ns, a.schema, a.classify, true});
+    }
+
+    // Each layer's indexes start past the earlier layers' (a reference may
+    // name a later layer, so all bases are set before any is appended).
+    uint16_t cls = 0, fld = 0, enm = 0, st = 0;
+    for (Layer &l : s_layers) {
+        l.cls = cls;
+        l.fld = fld;
+        l.enm = enm;
+        l.st = st;
+        cls += l.schema->numClasses;
+        fld += l.schema->numFields;
+        enm += l.schema->numEnums;
+        st += l.schema->numStructs;
+    }
+    setSyntaxBases(syntax->cls, syntax->fld, syntax->enm, syntax->st);
 
     Merged &m = s_merged;
     m.classes.push_back(rf::ClassInfo{"", 0, 0, 0});
-    if (s_first) {
-        append(*s_first);
+    for (const Layer &l : s_layers) {
+        append(l);
     }
-    setSyntaxBases(static_cast<uint16_t>(m.classes.size() - 1),
-        static_cast<uint16_t>(m.fields.size()), static_cast<uint16_t>(m.enums.size()),
-        static_cast<uint16_t>(m.structs.size()));
-    append(*s_second);
     for (size_t i=0; i<m.structs.size(); i++) {
         m.structs[i].fields = m.structFields[i].data();
     }
@@ -155,9 +370,8 @@ void installSchema(SemanticLayer layer) {
     std::set<std::string> names;
     for (size_t i=1; i<m.classes.size(); i++) {
         if (!names.insert(m.classes[i].name).second) {
-            std::fprintf(stderr, "svcheck: class name '%s' is in both the semantic layer "
-                "and the syntax schema\n", m.classes[i].name);
-            std::abort();
+            fail(std::string("class name '") + m.classes[i].name
+                + "' is in more than one schema layer");
         }
     }
 
@@ -180,7 +394,7 @@ SemanticLayer installedLayer() {
 }
 
 bool isSemanticClass(uint16_t kind) {
-    return s_first && kind >= 1 && kind <= s_first->numClasses;
+    return s_semantic && kind >= 1 && kind <= s_semantic->numClasses;
 }
 
 }

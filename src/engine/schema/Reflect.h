@@ -115,6 +115,7 @@ struct FieldInfo {
     Value       (*get)(void *obj, uint16_t kind);
     uint32_t    (*size)(void *obj, uint16_t kind);
     Value       (*at)(void *obj, uint16_t kind, uint32_t idx);
+    const char  *ref = nullptr;     // "NS::Name" when the type is a reference set's; `target` is then its index there
 };
 
 struct ClassInfo {
@@ -136,6 +137,7 @@ struct StructFieldInfo {
     FieldType   type;
     uint16_t    target;         // Enum, Flags: enum index
     Value       (*get)(const void *st);
+    const char  *ref = nullptr;     // "NS::Name" when the type is a reference set's; `target` is then its index there
 };
 
 struct StructInfo {

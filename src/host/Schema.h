@@ -24,6 +24,13 @@
  * the semantic layer's. A class name must be unique across both; install
  * fails if one is not.
  *
+ * Further layers (methodology facets) follow the syntax schema, added with
+ * addSchemaLayer() before install. Their generated getters report their own
+ * class ids and enum/struct indexes, which the host shifts as it reads them;
+ * a field naming another layer's class (gen-reflect `-refdir`, FieldInfo
+ * `ref`) targets that layer's class in the merged tables, and its nodes are
+ * classified by that layer.
+ *
  * Which semantic layer:
  * - Model: the curated model (svcheck-design §3.6; src/ast, src/lower);
  * - None: the syntax schema alone.
@@ -37,6 +44,8 @@
 namespace svcheck {
 namespace host {
 
+namespace rf = svcheck::ast::reflect;
+
 enum class SemanticLayer { None, Model };
 
 /** "none", "model"; false for another name. */
@@ -48,6 +57,25 @@ bool semanticLayerOf(const std::string &name, SemanticLayer &layer);
  * class, when the two layers share a class name.
  */
 void installSchema(SemanticLayer layer);
+
+/**
+ * A generated schema installed after the syntax schema. Its getters report
+ * the layer's own kinds and indexes (gen-reflect output); `classify` turns
+ * a node of this layer, as its root interface, into a Node of the layer's
+ * own kinds, for fields of other layers that point into it (null: none do).
+ */
+struct SchemaLayer {
+    const char          *ns;        // the C++ namespace, e.g. "svcheck::facet"
+    const rf::Schema    *schema;
+    rf::Node            (*classify)(void *root);
+};
+
+/**
+ * Adds `l` to the layers installSchema() merges, after the syntax schema
+ * and earlier added layers. Call before installSchema(); `l` must outlive
+ * the process.
+ */
+void addSchemaLayer(const SchemaLayer &l);
 
 /** The layer installed; None before installSchema(). */
 SemanticLayer installedLayer();

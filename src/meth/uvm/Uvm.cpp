@@ -146,8 +146,11 @@ public:
     }
 
 private:
-    /** The create calls of `sub`, and of the base build_phases it calls with `super.`. */
-    bool body(facet::IInstance *parent, const sem::ISubroutine *sub, int depth, int supers) {
+    /**
+     * The create and component `new` calls of `sub`, of the base build_phases
+     * it calls with `super.`, and of the helper methods it calls on `this`.
+     */
+    bool body(facet::IInstance *parent, const sem::ISubroutine *sub, int depth, int calls) {
         const facet::IRecognisers &rx = m_cx.recognise();
         for (const facet::StmtSite &site : rx.statementsIn(sub)) {
             auto *es = dynamic_cast<const sem::IExprStmt *>(site.stmt);
@@ -181,8 +184,14 @@ private:
                 m_cx.build().havoc(m_root, facet::HavocKind::Budget, call);
                 return false;
             }
-            if (call->getIsSuper() && call->getName() == "build_phase" && supers < kMaxDepth) {
-                if (!body(parent, call->getSubroutine(), depth, supers+1)) {
+            // `super.build_phase(phase)`, or a helper of this class (`build_agents()`).
+            const sem::ISubroutine *callee = call->getSubroutine();
+            bool helper = callee && !call->getIsSuper() && !call->getReceiver()
+                && !call->getIsSystem()
+                && !callee->getInLibrary();
+            if (((call->getIsSuper() && call->getName() == "build_phase") || helper)
+                    && calls < kMaxDepth) {
+                if (!body(parent, callee, depth, calls+1)) {
                     return false;
                 }
                 continue;

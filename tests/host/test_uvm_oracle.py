@@ -24,8 +24,6 @@ EXTRA = {"stitch_vip_tb": ["stitch_vip.sv"]}
 
 # Known mismatches: (tb, kind) -> reason; each is an outline part 2.7b.6d...
 KNOWN = {
-    ("stitch_tb", "child"):
-        "creates in a helper function of build_phase are missed (2.7b.6f)",
     ("dup_names_tb", "child"):
         "creates in classes no test reaches are not recorded (2.7b.6g)",
     ("missing_dep_tb", "root"): "no facets when the compilation has errors"

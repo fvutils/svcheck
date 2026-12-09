@@ -15,6 +15,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -26,6 +27,7 @@
 #include "SemModel.h"
 #include "Syntax.h"
 #include "svcheck/facet/Layer.h"
+#include "svcheck/facet/Registry.h"
 
 namespace svcheck {
 namespace host {
@@ -62,6 +64,12 @@ struct Layer {
 };
 
 Merged s_merged;
+// Per merged kind derived from another layer's class: the merged kind of its
+// nearest base there (classes[kind].upcast casts the node to it); else 0.
+std::vector<uint16_t> s_upKind;
+// Per merged kind: the layers with classes deriving from it. Its layer's
+// classify() stops at it; theirs find the node's own kind.
+std::vector<std::vector<const Layer *>> s_derivedBy;
 std::vector<SchemaLayer> s_added;
 std::vector<Layer> s_layers;        // fixed at install; [0] the semantic layer when there is one
 const rf::Schema *s_semantic = nullptr;
@@ -88,6 +96,23 @@ size_t s_numWraps = 0;
 StructWrap s_structWraps[MaxWrapped];
 size_t s_numStructWraps = 0;
 
+// `n` as the most derived kind a layer deriving from its kind knows.
+void refine(rf::Node &n) {
+    bool more = true;
+    while (more && n.kind < s_derivedBy.size()) {
+        more = false;
+        for (const Layer *d : s_derivedBy[n.kind]) {
+            rf::Node r = d->classify(n.ptr);
+            if (r.kind) {
+                n.kind = static_cast<uint16_t>(r.kind + d->cls);
+                n.ptr = r.ptr;
+                more = true;
+                break;
+            }
+        }
+    }
+}
+
 // A value read from `l`'s getters, in the merged schema's kinds and indexes.
 rf::Value shift(const Layer &l, const Layer *ref, rf::Value v) {
     const Layer &t = ref ? *ref : l;
@@ -104,6 +129,7 @@ rf::Value shift(const Layer &l, const Layer *ref, rf::Value v) {
         } else if (v.n.kind) {
             v.n.kind += l.cls;
         }
+        refine(v.n);
         break;
     case rf::Value::Kind::Enum:
     case rf::Value::Kind::Flags:
@@ -122,18 +148,30 @@ uint16_t localKind(const Layer &l, uint16_t kind) {
     return static_cast<uint16_t>(kind - l.cls);
 }
 
+// A field inherited from another layer's class: the node as its base in the
+// field's layer (`l`), so that layer's getters see one of their own kinds.
+void upcastInto(const Layer &l, void *&obj, uint16_t &kind) {
+    while (!l.contains(kind) && kind < s_upKind.size() && s_upKind[kind]) {
+        obj = s_merged.classes[kind].upcast(obj);
+        kind = s_upKind[kind];
+    }
+}
+
 template <size_t I> rf::Value wrapGet(void *obj, uint16_t kind) {
     const Wrap &w = s_wraps[I];
+    upcastInto(*w.layer, obj, kind);
     return shift(*w.layer, w.ref, w.field.get(obj, localKind(*w.layer, kind)));
 }
 
 template <size_t I> uint32_t wrapSize(void *obj, uint16_t kind) {
     const Wrap &w = s_wraps[I];
+    upcastInto(*w.layer, obj, kind);
     return w.field.size(obj, localKind(*w.layer, kind));
 }
 
 template <size_t I> rf::Value wrapAt(void *obj, uint16_t kind, uint32_t idx) {
     const Wrap &w = s_wraps[I];
+    upcastInto(*w.layer, obj, kind);
     return shift(*w.layer, w.ref, w.field.at(obj, localKind(*w.layer, kind), idx));
 }
 
@@ -248,13 +286,45 @@ void append(const Layer &l) {
         structGetFns(std::make_index_sequence<MaxWrapped>());
     Merged &m = s_merged;
     const rf::Schema &s = *l.schema;
+    s_upKind.resize(l.cls + s.numClasses + 1, 0);
     for (uint16_t i=1; i<=s.numClasses; i++) {
         rf::ClassInfo c = s.classes[i];
-        if (c.super) {
+        if (c.superRef) {
+            const Layer *ref = refLayer(l, c.superRef);
+            if (!ref->local || !ref->cls) {
+                // its getters take kinds unwrapped, so cannot be given ours
+                fail("layer '" + l.ns + "' derives from " + c.superRef
+                    + ", whose layer cannot be derived from");
+            }
+            if (ref->schema->classes[c.super].super) {
+                // its classify() hands a root node to ours, not a c.super one
+                fail("layer '" + l.ns + "' derives from " + c.superRef
+                    + ", which is not the root of its layer");
+            }
+            c.super += ref->cls;
+            s_derivedBy.resize(c.super + 1);
+            auto &d = s_derivedBy[c.super];
+            if (std::find(d.begin(), d.end(), &l) == d.end()) {
+                if (!l.classify) {
+                    fail("layer '" + l.ns + "' derives from " + c.superRef + " but has no classify");
+                }
+                d.push_back(&l);
+            }
+        } else if (c.super) {
             c.super += l.cls;
         }
         c.firstField += l.fld;
         m.classes.push_back(c);
+    }
+    // The nearest base in another layer, through this layer's own supers
+    for (uint16_t i=1; i<=s.numClasses; i++) {
+        uint16_t k = i;
+        while (s.classes[k].super && !s.classes[k].superRef) {
+            k = s.classes[k].super;
+        }
+        if (s.classes[k].superRef && s.classes[i].upcast) {
+            s_upKind[l.cls + i] = m.classes[l.cls + k].super;
+        }
     }
     for (uint16_t i=0; i<s.numFields; i++) {
         rf::FieldInfo f = s.fields[i];
@@ -335,7 +405,7 @@ void installSchema(SemanticLayer layer) {
     }
 
     // Fixed before any is appended: wrappers and refs point into it.
-    s_layers.reserve(s_added.size() + 3);
+    s_layers.reserve(s_added.size() + facet::methodologies().size() + 3);
     if (s_semantic) {
         s_layers.push_back(Layer{"svcheck::sem", s_semantic, &classifySem, true});
     }
@@ -346,6 +416,14 @@ void installSchema(SemanticLayer layer) {
     if (s_semantic) {
         s_layers.push_back(Layer{"svcheck::facet", &facet::facetSchema(),
             &facet::classifyFacet, true});
+    }
+    if (s_semantic) {
+        // Modules' own kinds, deriving from the core facets
+        for (const facet::IMethodology *mm : facet::methodologies()) {
+            if (const facet::ModuleLayer *ml = mm->layer()) {
+                s_layers.push_back(Layer{ml->ns, ml->schema, ml->classify, true, mm->info().name});
+            }
+        }
     }
     for (const SchemaLayer &a : s_added) {
         s_layers.push_back(Layer{a.ns, a.schema, a.classify, true, a.module});

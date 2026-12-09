@@ -106,6 +106,28 @@ target_include_directories(svcheck_lib PUBLIC
 target_compile_definitions(svcheck_lib PRIVATE SVCHECK_VERSION="${SVCHECK_VERSION}")
 target_link_libraries(svcheck_lib PUBLIC svcheck_host)
 
+# The toy module's own kinds (tests/meth/toy/ast): a layer deriving from the
+# core facets, generated like src/facet's but with no Python module.
+set(_toy_dir "${CMAKE_BINARY_DIR}/tests/meth/toy/gen")
+file(GLOB _toy_yaml CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tests/meth/toy/ast/*.yaml")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_toy_yaml})
+execute_process(
+  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/gen_sem_model.py"
+          -namespace svcheck::toy -name toy -nopyext
+          -refdir "sem=${CMAKE_SOURCE_DIR}/src/ast"
+          -refdir "facet=${CMAKE_SOURCE_DIR}/src/facet/ast"
+          "${CMAKE_SOURCE_DIR}/tests/meth/toy/ast" "${_toy_dir}" "${PACKAGES_DIR}"
+  RESULT_VARIABLE _toy_rc)
+if (NOT _toy_rc EQUAL 0)
+  message(FATAL_ERROR "svcheck: generating the toy layer failed (scripts/gen_sem_model.py)")
+endif()
+file(GLOB _toy_src "${_toy_dir}/*.cpp" "${_toy_dir}/reflect/*.cpp")
+target_sources(svcheck_lib PRIVATE ${_toy_src})
+# ToyTag.h includes the core facets' FacetNode.h; IToyTag.h names "facet/IFacetNode.h".
+target_include_directories(svcheck_lib PRIVATE "${_toy_dir}" "${_toy_dir}/include"
+  "${CMAKE_BINARY_DIR}/tests/meth/toy"
+  "${CMAKE_BINARY_DIR}/src/facet/gen" "${CMAKE_BINARY_DIR}/src/facet/gen/include/svcheck")
+
 add_executable(svcheck src/cli/main.cpp)
 target_link_libraries(svcheck PRIVATE svcheck_lib)
 if (SVCHECK_SHARED)

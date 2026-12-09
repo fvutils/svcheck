@@ -2,14 +2,14 @@
  * Toy.cpp -- a toy methodology module for the tests (svcheck-plan P2.7a).
  *
  * It exercises the module hooks a real one (UVM, FW-HDL) uses: detect,
- * extract into core facets, and a CEL function tagged with the module. It
- * has no layer of its own (a module kind deriving from facet::FacetNode
- * needs a super class from another layer, which the generator does not
- * support yet).
+ * extract into core facets, a kind of its own deriving from
+ * facet::FacetNode (ToyTag, tests/meth/toy/ast/toy.yaml), and a CEL function
+ * tagged with the module.
  *
  * The toy methodology: a design that has a package `toy_pkg` uses it; each
  * class deriving from `toy_pkg::toy_comp` is a component type, and each
- * `toy_connect("a", "b")` call in its `build` method is a connection.
+ * `toy_connect("a", "b")` call in its `build` method is a connection; each
+ * component type has a ToyTag labelled `tag:<class name>`.
  *
  * Compiled into libsvcheck, registered only when the environment variable
  * SVCHECK_TEST_MODULES names `toy` (comma-separated), so a normal run never
@@ -23,6 +23,8 @@
 #include "svcheck/sem/ICall.h"
 #include "svcheck/sem/IPackage.h"
 #include "svcheck/sem/IExprStmt.h"
+#include "ToyTag.h"
+#include "gen/reflect/Reflect.h"
 
 namespace svcheck {
 namespace toy {
@@ -38,12 +40,37 @@ static void toyLib(cel::FunctionRegistry &r) {
         "The toy methodology's tag for a name, `toy:<name>` (tests only).");
 }
 
+static const ast::reflect::Schema &toySchema() {
+    static const ast::reflect::Schema s = [] {
+        ast::reflect::Schema r;
+        r.numClasses = reflect::NumClasses;
+        r.classes = reflect::classes;
+        r.fields = reflect::fields;
+        r.numFields = reflect::numFields;
+        r.enums = reflect::enums;
+        r.numEnums = reflect::numEnums;
+        r.structs = reflect::structs;
+        r.numStructs = reflect::numStructs;
+        return r;
+    }();
+    return s;
+}
+
+static ast::reflect::Node classifyToy(void *root) {
+    return reflect::classify(static_cast<facet::IFacetNode *>(root));
+}
+
 class ToyMethodology : public facet::IMethodology {
 public:
     const facet::ModuleInfo &info() const override {
         static const facet::ModuleInfo mi{"toy", "a toy methodology for the tests",
                                           facet::kApiVersion, 1, {}};
         return mi;
+    }
+
+    const facet::ModuleLayer *layer() const override {
+        static const facet::ModuleLayer ml{"svcheck::toy", &toySchema(), &classifyToy};
+        return &ml;
     }
 
     void (*functions() const)(cel::FunctionRegistry &r) override { return &toyLib; }
@@ -70,6 +97,9 @@ public:
                 return;
             }
             facet::IComponentType *ct = cx.build().componentType(cls);
+            ToyTag *tag = new ToyTag("tag:" + cls->getName());
+            tag->setKey("tag:" + cls->getName());
+            cx.build().add(tag, cls);
             const sem::ISubroutine *build = cx.recognise().bodyOf(cls, "build");
             if (!build) {
                 continue;

@@ -1,0 +1,16 @@
+#****************************************************************************
+#* toy.yaml -- the toy methodology's own facet kinds (tests only;
+#* tests/meth/toy/Toy.cpp). Namespace svcheck::toy, a schema layer of the
+#* toy module, deriving from the core facets.
+#****************************************************************************
+classes:
+- ToyTag:
+    super: facet::FacetNode
+    doc: |
+        A toy component's tag (tests only).
+
+        Attributes:
+            label: the tag's text
+    data:
+    - label:
+        type: string

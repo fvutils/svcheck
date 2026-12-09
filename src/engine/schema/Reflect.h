@@ -123,6 +123,8 @@ struct ClassInfo {
     uint16_t    super;          // 0 for a root class
     uint16_t    firstField;     // index into fields[] of the first declared field
     uint16_t    numFields;      // declared here, not inherited
+    const char  *superRef = nullptr;            // "NS::Name" when the super is a reference set's; `super` is then its index there
+    void        *(*upcast)(void *obj) = nullptr; // node → its nearest reference-set base
 };
 
 struct EnumInfo {

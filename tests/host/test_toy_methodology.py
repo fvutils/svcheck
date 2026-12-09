@@ -109,3 +109,25 @@ def test_a_module_no_selected_rule_needs_is_not_extracted(tb):
     out = json.loads(r.stdout)
     assert out["stats"]["extracted"] == []
     assert [f["code"] for f in out["findings"]] == ["TOY002"]
+
+
+TAG_RULES = """\
+sv-rules:
+  version: 1
+  rules:
+    - id: TOY003
+      name: toy-tag
+      tier: suspicious
+      summary: a toy tag
+      message: "tag ${node.label} key ${node.key}"
+      match: { kind: ToyTag }
+      where: node.label.startsWith("tag:") && node.key == node.label
+"""
+
+
+def test_a_rule_matches_the_modules_own_kind(tb):
+    # ToyTag derives from facet::FacetNode: `label` is its own, `key` inherited
+    (tb / "t.yaml").write_text(TAG_RULES)
+    r = svcheck(tb, "toy.sv", "--rules", "t.yaml")
+    assert r.returncode == 1, r.stderr
+    assert r.stdout.splitlines() == ["svcheck: warning: tag tag:my_comp key tag:my_comp [TOY003]"]

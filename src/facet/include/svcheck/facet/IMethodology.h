@@ -18,7 +18,7 @@
 #include "svcheck/sem/IDesign.h"
 
 namespace svcheck {
-namespace ast { namespace reflect { struct Schema; } }
+namespace ast { namespace reflect { struct Schema; struct Node; } }
 namespace lint { namespace cel { class FunctionRegistry; } }
 namespace facet {
 
@@ -53,13 +53,25 @@ public:
     virtual bool step(uint64_t n = 1) = 0;
 };
 
+/**
+ * A module's own facet kinds: a layer generated in namespace `ns`
+ * (scripts/gen_sem_model.py -nopyext) whose classes derive from
+ * facet::FacetNode. `classify` is its classify(facet::IFacetNode *): kind 0
+ * for a node not of its kinds. Built with IFacetBuilder::add.
+ */
+struct ModuleLayer {
+    const char                  *ns;
+    const ast::reflect::Schema  *schema;
+    ast::reflect::Node          (*classify)(void *root);
+};
+
 class IMethodology {
 public:
     virtual ~IMethodology() = default;
     virtual const ModuleInfo &info() const = 0;
 
     /** The module's own layer, or null when it has only core kinds. */
-    virtual const ast::reflect::Schema *schema() const { return nullptr; }
+    virtual const ModuleLayer *layer() const { return nullptr; }
 
     /**
      * Registers the module's CEL functions (cel::addHostLib; each is tagged

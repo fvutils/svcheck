@@ -40,7 +40,7 @@ its nodes unclassified (kind 0) for the host; gen-pyext gives such a field no
 accessor. Both need pyastbuilder c1588f8 or later.
 
 Usage: gen_sem_model.py [-namespace NS] [-name NAME] [-package PKG]
-                        [-libname LIB] [-refdir NS=DIR ...]
+                        [-libname LIB] [-refdir NS=DIR ...] [-nopyext]
                         AST_DIR OUT_DIR [PACKAGES_DIR]
 
 Files are written only when they change, so a re-run does not force a rebuild.
@@ -67,9 +67,8 @@ SHIM = """\
 #include <string>
 #include "schema/Reflect.h"
 
-%(ns_open)s
-class %(root)s;
-namespace reflect {
+%(fwd)s%(ns_open)s
+%(local_fwd)snamespace reflect {
 
 using svcheck::ast::reflect::ClassInfo;
 using svcheck::ast::reflect::EnumInfo;
@@ -139,6 +138,8 @@ def main(argv):
     ap.add_argument("-libname", default="svcheck", help="the library the Python module loads")
     ap.add_argument("-refdir", action="append", default=[], metavar="NS=DIR",
                     help="a layer this one names, generated in namespace NS from DIR")
+    ap.add_argument("-nopyext", action="store_true",
+                    help="no Python module (a module's layer deriving from another's classes)")
     ap.add_argument("ast_dir")
     ap.add_argument("out_dir")
     ap.add_argument("packages_dir", nargs="?")
@@ -174,10 +175,11 @@ def main(argv):
              "-o", refl, "-namespace", ns] + refdirs, env, tmp)
         # Not used: svcheck builds the sources into its own target.
         os.remove(os.path.join(cpp, "CMakeLists.txt"))
-        pyext = os.path.join(cpp, "pyext")
-        run([sys.executable, "-m", "astbuilder", "gen-pyext", "-astdir", ast_dir,
-             "-o", pyext, "-namespace", ns, "-name", name,
-             "-package", package, "-libname", args.libname] + refdirs, env, tmp)
+        if not args.nopyext:
+            pyext = os.path.join(cpp, "pyext")
+            run([sys.executable, "-m", "astbuilder", "gen-pyext", "-astdir", ast_dir,
+                 "-o", pyext, "-namespace", ns, "-name", name,
+                 "-package", package, "-libname", args.libname] + refdirs, env, tmp)
 
         with open(os.path.join(refl, "Reflect.h"), encoding="utf-8") as fp:
             text = fp.read()
@@ -185,15 +187,28 @@ def main(argv):
         if not m:
             raise SystemExit("gen_sem_model.py: no NumClasses in gen-reflect's Reflect.h")
         # The root interface (ISemNode for the model): classify()'s argument.
-        r = re.search(r"^Node classify\((I\w+) \*n\);", text, re.M)
+        # A layer deriving from a reference set's classes: that set's root
+        # interface (facet::IFacetNode), named from the enclosing namespace.
+        r = re.search(r"^Node classify\(((?:\w+::)?I\w+) \*n\);", text, re.M)
         if not r:
             raise SystemExit("gen_sem_model.py: no classify() in gen-reflect's Reflect.h")
         parts = ns.split("::")
+        root = r.group(1)
+        rns, _, rcls = root.rpartition("::")
+        fwd, local_fwd = "", "class %s;\n" % rcls
+        if rns:
+            outer = parts[:-1] + rns.split("::")
+            fwd = "%s\nclass %s;\n%s\n" % (
+                "\n".join("namespace %s {" % p for p in outer), rcls,
+                "\n".join("} // namespace %s" % p for p in reversed(outer)))
+            local_fwd = ""
         shim = SHIM % {
             "num": int(m.group(1)),
             "what": "curated model" if ns == "svcheck::sem" else "%s layer" % ns,
-            "root": r.group(1),
-            "root_name": r.group(1)[1:],
+            "fwd": fwd,
+            "local_fwd": local_fwd,
+            "root": root,
+            "root_name": rcls[1:],
             "ns_open": "\n".join("namespace %s {" % p for p in parts),
             "ns_close": "\n".join("} // namespace %s" % p for p in reversed(parts)),
         }

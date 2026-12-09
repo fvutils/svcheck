@@ -80,6 +80,7 @@ public:
         double  elaborateS = 0;     // createCompilation and every diagnostic
         double  lowerS = 0;         // the lowering
         double  extractS = 0;       // the extract phase (methodology facets)
+        std::vector<std::string> extracted; // modules extracted and present, in run order
         size_t  heapElaborated = 0; // heapInUse() after elaborating
         size_t  heapLowered = 0;    // and after lowering
     };

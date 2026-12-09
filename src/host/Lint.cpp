@@ -304,6 +304,7 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
         // Each module's facets are a further root, matched as the model is.
         for (const facet::Extracted &e : m_sv->facets()) {
             if (e.set) {
+                m_stats.extracted.push_back(e.module->info().name);
                 m_roots.push_back(layerNode("svcheck::facet",
                     static_cast<facet::IFacetNode *>(e.set.get())));
             }

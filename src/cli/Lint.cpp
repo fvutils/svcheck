@@ -203,6 +203,11 @@ void writeStatsJson(JsonWriter &w, const RunStats &rs, const host::LintCompilati
     w.key("stats").beginObject();
     w.kv("parse_s", rs.parseS).kv("elaborate_s", cs.elaborateS).kv("lower_s", cs.lowerS);
     w.kv("extract_s", cs.extractS);
+    w.key("extracted").beginArray();
+    for (const std::string &m : cs.extracted) {
+        w.value(m);
+    }
+    w.endArray();
     w.kv("classify_s", nsToS(num(result, "classify_ns")));
     w.kv("rules_s", nsToS(num(result, "run_ns")));
     w.kv("index_s", nsToS(num(result, "index_ns")));
@@ -234,7 +239,12 @@ void writeStatsText(const RunStats &rs, const host::LintCompilation &lc,
         mb(cs.heapElaborated));
     errf("  lower      %8.3f s   heap %8.1f MB\n", cs.lowerS,
         mb(cs.heapLowered));
-    errf("  extract    %8.3f s\n", cs.extractS);
+    std::string extracted;
+    for (const std::string &m : cs.extracted) {
+        extracted += " " + m;
+    }
+    errf("  extract    %8.3f s  %s\n", cs.extractS,
+        extracted.empty() ? " (no methodology)" : extracted.c_str());
     errf("  index      %8.3f s\n", nsToS(num(result, "index_ns")));
     errf("  classify   %8.3f s\n", nsToS(num(result, "classify_ns")));
     errf("  rules      %8.3f s\n", nsToS(num(result, "run_ns")));

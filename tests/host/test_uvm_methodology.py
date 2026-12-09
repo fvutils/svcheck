@@ -236,3 +236,74 @@ def test_create_calls_form_an_instance_tree_per_test(tmp_path):
         "uvm_test_top.extra my_agent n=1",
         "uvm_test_top.extra.drv my_driver n=1",
     ]), r.stderr
+
+
+CONFIG_TB = """\
+`include "uvm_macros.svh"
+package tb_pkg;
+  import uvm_pkg::*;
+  class my_driver extends uvm_driver;
+    `uvm_component_utils(my_driver)
+    int n;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    task run_phase(uvm_phase phase);
+      if (!uvm_config_db#(int)::get(this, "", "n", n)) `uvm_fatal("CFG", "no n")
+    endtask
+  endclass
+  class my_test extends uvm_test;
+    `uvm_component_utils(my_test)
+    my_driver drv;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void build_phase(uvm_phase phase);
+      string f = "m";
+      drv = my_driver::type_id::create("drv", this);
+      uvm_config_db#(int)::set(this, "drv", "n", 3);
+      uvm_config_db#(int)::set(this, get_name(), f, 4);
+    endfunction
+  endclass
+endpackage
+interface bus_if; endinterface
+module top;
+  import uvm_pkg::*;
+  bus_if vif();
+  initial begin
+    uvm_config_db#(virtual bus_if)::set(null, "*", "vif", vif);
+    run_test();
+  end
+endmodule
+"""
+
+CONFIG_RULES = """\
+sv-rules:
+  version: 1
+  rules:
+    - id: UVMT006
+      name: set
+      tier: suspicious
+      summary: a config_db set
+      message: "set ${node.cntxt}/${node.instName}/${node.field} ${node.valueType.name} in ${has(node.owner) ? node.owner.name : '-'}"
+      match: { kind: ConfigSet }
+    - id: UVMT007
+      name: get
+      tier: suspicious
+      summary: a config_db get
+      message: "get ${node.cntxt}/${node.instName}/${node.field} ${node.valueType.name} in ${node.owner.name}"
+      match: { kind: ConfigGet }
+"""
+
+
+@pytest.mark.skipif(not os.path.isfile(os.path.join(UVM, "uvm_pkg.sv")),
+                    reason="UVM is not in packages/ (ivpm update)")
+def test_config_db_calls_are_facets(tmp_path):
+    (tmp_path / "tb.sv").write_text(CONFIG_TB)
+    (tmp_path / "r.yaml").write_text(CONFIG_RULES)
+    r = svcheck(tmp_path, "+incdir+" + UVM, os.path.join(UVM, "uvm_pkg.sv"), "tb.sv",
+                "--rules", "r.yaml", "--format", "json")
+    msgs = sorted(f["message"] for f in json.loads(r.stdout)["findings"])
+    # A computed inst_name is `*`, a computed field empty; module code has no owner.
+    assert msgs == sorted([
+        "get this//n int in my_driver",
+        "set this/drv/n int in my_test",
+        "set this/*/ int in my_test",
+        "set null/*/vif bus_if in -",
+    ]), r.stderr

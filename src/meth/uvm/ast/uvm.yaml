@@ -3,7 +3,7 @@
 #* P2.7b; src/meth/uvm/Uvm.cpp). Namespace svcheck::uvm, a schema layer of
 #* the uvm module, deriving from the core facets (src/facet/ast/facet.yaml).
 #*
-#* Fields are minimal for now; parts 2.7b.3/2.7b.4 fill them in.
+#* FactoryOverride and SequenceStart fields are minimal; part 2.7b.4 fills them in.
 #****************************************************************************
 classes:
 - ConfigSet:
@@ -12,10 +12,28 @@ classes:
         A `uvm_config_db#(T)::set(cntxt, inst_name, field_name, value)` call.
 
         Attributes:
-            field: the field name, when it is a constant
+            field: the field name; empty when computed at run time
+            instName: inst_name; `*` when computed at run time
+            cntxt: `this`, `null`, or empty for another expression
+            valueType: T
+            owner: the class whose method makes the call; null in a module
     data:
     - field:
         type: string
+        is_ctor: false
+    - instName:
+        type: string
+        is_ctor: false
+    - cntxt:
+        type: string
+        is_ctor: false
+    - valueType:
+        type: P<sem::TypeRef>
+        visit: false
+        is_ctor: false
+    - owner:
+        type: P<sem::Class>
+        visit: false
         is_ctor: false
 
 - ConfigGet:
@@ -24,10 +42,28 @@ classes:
         A `uvm_config_db#(T)::get(cntxt, inst_name, field_name, value)` call.
 
         Attributes:
-            field: the field name, when it is a constant
+            field: the field name; empty when computed at run time
+            instName: inst_name; `*` when computed at run time
+            cntxt: `this`, `null`, or empty for another expression
+            valueType: T
+            owner: the class whose method makes the call; null in a module
     data:
     - field:
         type: string
+        is_ctor: false
+    - instName:
+        type: string
+        is_ctor: false
+    - cntxt:
+        type: string
+        is_ctor: false
+    - valueType:
+        type: P<sem::TypeRef>
+        visit: false
+        is_ctor: false
+    - owner:
+        type: P<sem::Class>
+        visit: false
         is_ctor: false
 
 - FactoryOverride:

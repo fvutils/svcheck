@@ -112,7 +112,7 @@ cdef class Compilation(object):
     @property
     def design(self):
         """The model's root, an ``svcheck.sem.Design``; None when the
-        compilation has errors or the semantic layer is ``none``."""
+        semantic layer is ``none`` (built even on compile errors)."""
         cdef sem_decl.IDesign *d
         cdef sem.Design ret
         d = self._hndl.getDesign()

@@ -52,7 +52,7 @@ class ICompilation {
 public:
     virtual ~ICompilation() {}
 
-    /** The model's root; null when the compilation has errors, or with `--semantic=none`. */
+    /** The model's root; null with `--semantic=none`; built even when the compilation has errors. */
     virtual sem::IDesign *getDesign() = 0;
 
     /** slang's errors. */

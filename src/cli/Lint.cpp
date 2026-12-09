@@ -452,9 +452,7 @@ int printContexts(lint::LintEngine &engine, host::LintCompilation &lc,
         const std::string &format, bool builtin) {
     host::SvContext *sv = lc.svContext();
     if (!sv) {
-        errf("svcheck: no contexts: %s\n", lc.errors()
-            ? ("the compilation has " + std::to_string(lc.errors()) + " errors").c_str()
-            : "contexts are classified on the curated model (--semantic=model)");
+        errf("svcheck: no contexts: contexts are classified on the curated model (--semantic=model)\n");
         return 1;
     }
     lint::run::Contexts found = engine.classify(lc.roots(), lc.context(), 1000000, builtin);
@@ -673,9 +671,7 @@ void dumpNode(JsonWriter &w, const rf::Node &n) {
 int printFacets(host::LintCompilation &lc) {
     host::SvContext *sv = lc.svContext();
     if (!sv) {
-        errf("svcheck: no facets: %s\n", lc.errors()
-            ? ("the compilation has " + std::to_string(lc.errors()) + " errors").c_str()
-            : "facets are extracted from the curated model (--semantic=model)");
+        errf("svcheck: no facets: facets are extracted from the curated model (--semantic=model)\n");
         return 1;
     }
     JsonWriter w;

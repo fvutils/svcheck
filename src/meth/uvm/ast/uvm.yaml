@@ -143,3 +143,34 @@ classes:
         type: P<sem::Decl>
         visit: false
         is_ctor: false
+
+- Creates:
+    super: facet::FacetNode
+    doc: |
+        A component a class's build_phase makes (`type_id::create` or `new`),
+        recorded per class whether or not a test reaches the class.
+
+        Attributes:
+            owner: the class whose build_phase makes it
+            name: the instance name; empty when computed at run time
+            requested: the class the code asks for (before overrides)
+            byNew: made with `new`, not through the factory
+            inLoop: made in a loop
+    data:
+    - owner:
+        type: P<sem::Class>
+        visit: false
+        is_ctor: false
+    - name:
+        type: string
+        is_ctor: false
+    - requested:
+        type: P<sem::Class>
+        visit: false
+        is_ctor: false
+    - byNew:
+        type: bool
+        is_ctor: false
+    - inLoop:
+        type: bool
+        is_ctor: false

@@ -40,8 +40,8 @@ Compiling
 A ``Compilation`` has these members:
 
 ``design``
-   The model's root, an ``sem.Design``. It is None when the compilation has
-   errors or the semantic layer is ``none``.
+   The model's root, an ``sem.Design``. It is None when the semantic layer is
+   ``none``; it is built even when the compilation has errors.
 
 ``errors``, ``diagnostics``
    How many errors slang reported, and their text as its command line prints

@@ -24,14 +24,9 @@ EXTRA = {"stitch_vip_tb": ["stitch_vip.sv"]}
 
 # Known mismatches: (tb, kind) -> reason; each is an outline part 2.7b.6d...
 KNOWN = {
-    ("dup_names_tb", "child"):
-        "creates in classes no test reaches are not recorded (2.7b.6g)",
-    ("missing_dep_tb", "root"): "no facets when the compilation has errors"
-                                " (2.7b.6h)",
-    ("missing_dep_tb", "type"): "no facets when the compilation has errors"
-                                " (2.7b.6h)",
-    ("missing_dep_tb", "child"): "no facets when the compilation has errors"
-                                 " (2.7b.6h)",
+    ("missing_dep_tb", "child"):
+        "a create of a type from a missing package: the model has no name"
+        " for the type (2.7b.6h)",
 }
 
 KINDS = ["root", "type", "child", "config", "override"]
@@ -114,6 +109,10 @@ def facets(tb, tmp):
             out["config"].add((action, _short(n["owner"]), n["cntxt"],
                                n["instName"], n["field"],
                                _short(n["valueType"])))
+        elif n["class"] == "Creates":
+            # Per class, so creates no test reaches count too.
+            out["child"].add((_short(n["owner"]), n["name"] or "?",
+                              _short(n["requested"])))
         elif n["class"] == "FactoryOverride":
             out["override"].add((_short(n["owner"]), n["originalName"],
                                  n["replacementName"]))

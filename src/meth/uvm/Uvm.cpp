@@ -17,6 +17,7 @@
  * Always registered: compiled into libsvcheck, it adds itself to the
  * methodology registry at load time.
  */
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -35,6 +36,7 @@
 #include "svcheck/sem/ITypeRef.h"
 #include "svcheck/sem/IVariable.h"
 #include "ConfigGet.h"
+#include "Creates.h"
 #include "ConfigSet.h"
 #include "FactoryOverride.h"
 #include "SequenceStart.h"
@@ -130,6 +132,99 @@ static const int kMaxDepth = 32;
 
 using TypeMap = std::map<const sem::IClass *, facet::IComponentType *>;
 
+/** Whether `sub` is a member of `cls` itself (not inherited). */
+static bool declares(const sem::IClass *cls, const sem::ISubroutine *sub) {
+    for (const sem::IDeclUP &m : cls->getMembers()) {
+        if (m.get() == sub) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** One create or component `new` call that a build_phase makes. */
+struct CreateSite {
+    sem::IClass         *req;       // the class asked for
+    const sem::IExpr    *nameArg;   // the name argument, or null
+    facet::CreatedBy    by;
+    sem::IExpr          *site;
+    bool                inLoop;
+};
+
+/**
+ * Calls `fn` for each create and component `new` call of `sub`, of the base
+ * build_phases it calls with `super.` (when `viaSuper`), and of the helper
+ * methods it calls on `this`. False when `fn` is, or when the budget runs out
+ * (`outOfBudget` is told where).
+ */
+static bool forEachCreate(facet::IExtractContext &cx, const sem::ISubroutine *sub,
+        bool viaSuper, int calls, const std::function<bool(const CreateSite &)> &fn,
+        const std::function<void(sem::IExpr *)> &outOfBudget) {
+    const facet::IRecognisers &rx = cx.recognise();
+    for (const facet::StmtSite &site : rx.statementsIn(sub)) {
+        auto *es = dynamic_cast<const sem::IExprStmt *>(site.stmt);
+        const sem::IExpr *e = es ? unwrap(es->getExpr()) : nullptr;
+        if (auto *a = dynamic_cast<const sem::IAssign *>(e)) {
+            e = unwrap(a->getRhs());
+        }
+        if (auto *nc = dynamic_cast<const sem::INewClass *>(e); nc && !nc->getIsSuper()) {
+            // `x = new("x", this)` of a component (not a port or export).
+            auto *ncm = const_cast<sem::INewClass *>(nc);
+            sem::ITypeRef *t = ncm->getType();
+            sem::IClass *req = t ? t->getClassDecl() : nullptr;
+            if (!req || !cx.index().derivesFrom(req, "uvm_pkg::uvm_component")) {
+                continue;
+            }
+            if (!cx.step()) {
+                outOfBudget(ncm);
+                return false;
+            }
+            const sem::IExpr *arg = nc->getArgs().empty() ? nullptr : nc->getArgs()[0].get();
+            if (!fn({req, arg, facet::CreatedBy::New, ncm, site.inLoop})) {
+                return false;
+            }
+            continue;
+        }
+        auto *call = const_cast<sem::ICall *>(dynamic_cast<const sem::ICall *>(e));
+        if (!call) {
+            continue;
+        }
+        if (!cx.step()) {
+            outOfBudget(call);
+            return false;
+        }
+        // `super.build_phase(phase)`, or a helper of this class (`build_agents()`).
+        const sem::ISubroutine *callee = call->getSubroutine();
+        bool helper = callee && !call->getIsSuper() && !call->getReceiver()
+            && !call->getIsSystem()
+            && !callee->getInLibrary();
+        bool super = call->getIsSuper() && call->getName() == "build_phase";
+        if (super || helper) {
+            if ((helper || viaSuper) && calls < kMaxDepth
+                    && !forEachCreate(cx, callee, viaSuper, calls+1, fn, outOfBudget)) {
+                return false;
+            }
+            continue;
+        }
+        const sem::ITypeRef *reg = call->getClassType();
+        const sem::IClass *regCls = reg ? const_cast<sem::ITypeRef *>(reg)->getClassDecl() : nullptr;
+        if (call->getName() != "create" || !regCls
+                || std::string_view(regCls->getQname()) != "uvm_pkg::uvm_component_registry") {
+            continue;
+        }
+        const sem::ITypeRef *t = rx.typeArg(reg, "T");
+        sem::IClass *req = t ? const_cast<sem::ITypeRef *>(t)->getClassDecl() : nullptr;
+        if (!req) {
+            continue;
+        }
+        const sem::IExpr *arg = call->getArgs().empty() ? nullptr : call->getArgs()[0].get();
+        if (!fn({req, arg, facet::CreatedBy::Factory, call, site.inLoop})) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /** Builds one test's instance tree from the create calls of build_phase. */
 class TreeBuilder {
 public:
@@ -142,79 +237,14 @@ public:
             m_cx.build().havoc(m_root, facet::HavocKind::Unmodelled, cls);
             return true;
         }
-        return body(parent, m_cx.recognise().bodyOf(cls, "build_phase"), depth, 0);
+        return forEachCreate(m_cx, m_cx.recognise().bodyOf(cls, "build_phase"), true, 0,
+            [&](const CreateSite &c) {
+                return add(parent, c.req, c.nameArg, c.by, c.site, c.inLoop, depth);
+            },
+            [&](sem::IExpr *at) { m_cx.build().havoc(m_root, facet::HavocKind::Budget, at); });
     }
 
 private:
-    /**
-     * The create and component `new` calls of `sub`, of the base build_phases
-     * it calls with `super.`, and of the helper methods it calls on `this`.
-     */
-    bool body(facet::IInstance *parent, const sem::ISubroutine *sub, int depth, int calls) {
-        const facet::IRecognisers &rx = m_cx.recognise();
-        for (const facet::StmtSite &site : rx.statementsIn(sub)) {
-            auto *es = dynamic_cast<const sem::IExprStmt *>(site.stmt);
-            const sem::IExpr *e = es ? unwrap(es->getExpr()) : nullptr;
-            if (auto *a = dynamic_cast<const sem::IAssign *>(e)) {
-                e = unwrap(a->getRhs());
-            }
-            if (auto *nc = dynamic_cast<const sem::INewClass *>(e); nc && !nc->getIsSuper()) {
-                // `x = new("x", this)` of a component (not a port or export).
-                auto *ncm = const_cast<sem::INewClass *>(nc);
-                sem::ITypeRef *t = ncm->getType();
-                sem::IClass *req = t ? t->getClassDecl() : nullptr;
-                if (!req || !m_cx.index().derivesFrom(req, "uvm_pkg::uvm_component")) {
-                    continue;
-                }
-                if (!m_cx.step()) {
-                    m_cx.build().havoc(m_root, facet::HavocKind::Budget, ncm);
-                    return false;
-                }
-                const sem::IExpr *arg = nc->getArgs().empty() ? nullptr : nc->getArgs()[0].get();
-                if (!add(parent, req, arg, facet::CreatedBy::New, ncm, site.inLoop, depth)) {
-                    return false;
-                }
-                continue;
-            }
-            auto *call = const_cast<sem::ICall *>(dynamic_cast<const sem::ICall *>(e));
-            if (!call) {
-                continue;
-            }
-            if (!m_cx.step()) {
-                m_cx.build().havoc(m_root, facet::HavocKind::Budget, call);
-                return false;
-            }
-            // `super.build_phase(phase)`, or a helper of this class (`build_agents()`).
-            const sem::ISubroutine *callee = call->getSubroutine();
-            bool helper = callee && !call->getIsSuper() && !call->getReceiver()
-                && !call->getIsSystem()
-                && !callee->getInLibrary();
-            if (((call->getIsSuper() && call->getName() == "build_phase") || helper)
-                    && calls < kMaxDepth) {
-                if (!body(parent, callee, depth, calls+1)) {
-                    return false;
-                }
-                continue;
-            }
-            const sem::ITypeRef *reg = call->getClassType();
-            const sem::IClass *regCls = reg ? const_cast<sem::ITypeRef *>(reg)->getClassDecl() : nullptr;
-            if (call->getName() != "create" || !regCls
-                    || std::string_view(regCls->getQname()) != "uvm_pkg::uvm_component_registry") {
-                continue;
-            }
-            const sem::ITypeRef *t = rx.typeArg(reg, "T");
-            sem::IClass *req = t ? const_cast<sem::ITypeRef *>(t)->getClassDecl() : nullptr;
-            if (!req) {
-                continue;
-            }
-            const sem::IExpr *arg = call->getArgs().empty() ? nullptr : call->getArgs()[0].get();
-            if (!add(parent, req, arg, facet::CreatedBy::Factory, call, site.inLoop, depth)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /** Adds an instance of `req` named by `nameArg` below `parent`, and what it builds. */
     bool add(facet::IInstance *parent, sem::IClass *req, const sem::IExpr *nameArg,
              facet::CreatedBy by, sem::IExpr *site, bool inLoop, int depth) {
@@ -564,6 +594,29 @@ public:
                 root, nullptr, "uvm_test_top", types[cls], facet::CreatedBy::Factory, nullptr);
             top->setRequested(const_cast<sem::IClass *>(cls));
             if (!TreeBuilder(cx, types, root).expand(top, cls, 0)) {
+                return;
+            }
+        }
+        // What each class's own build_phase makes, reached by a test or not.
+        for (const sem::IClass *cls : work) {
+            if (!types.count(cls)) {
+                continue;
+            }
+            const sem::ISubroutine *bp = cx.recognise().bodyOf(cls, "build_phase");
+            if (!bp || !declares(cls, bp)) {
+                continue;
+            }
+            bool ok = forEachCreate(cx, bp, false, 0, [&](const CreateSite &c) {
+                Creates *n = new Creates();
+                n->setOwner(const_cast<sem::IClass *>(cls));
+                n->setName(c.nameArg ? cx.recognise().constString(c.nameArg).value_or("") : "");
+                n->setRequested(c.req);
+                n->setByNew(c.by == facet::CreatedBy::New);
+                n->setInLoop(c.inLoop);
+                cx.build().add(n, c.site);
+                return true;
+            }, [](sem::IExpr *) {});
+            if (!ok) {
                 return;
             }
         }

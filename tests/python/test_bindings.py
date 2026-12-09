@@ -117,7 +117,7 @@ def test_compile_errors(tmp_path):
     bad.write_text("module m; int x = ; endmodule\n")
     c = svcheck.compile([str(bad)])
     assert c.errors > 0
-    assert c.design is None
+    assert c.design is not None
     assert "bad.sv" in c.diagnostics
 
 

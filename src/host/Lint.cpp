@@ -271,7 +271,7 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
     });
 
     auto tLower = Clock::now();
-    if (!m_errors && layer == SemanticLayer::Model) {
+    if (layer == SemanticLayer::Model) {
         p.design = lowerCompilation(*p.comp, *p.sources, m_libraryDirs);
         m_roots.push_back(semNode(p.design.get()));
     }

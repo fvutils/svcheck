@@ -19,6 +19,7 @@
 #include "HookParser.h"
 #include "SemModel.h"
 #include "SvContext.h"
+#include "svcheck/facet/Registry.h"
 #include "Syntax.h"
 #include "run/Context.h"
 #include "slang/ast/Compilation.h"
@@ -53,7 +54,13 @@ struct Compiled {
 // The trees' context: the model's, which makes the classify stage's units,
 // or a plain one.
 void setFiles(Trees &out, const Sources &sources, sem::IDesign *design) {
-    out.context.reset(design ? new SvContext(design) : new lint::run::Context());
+    if (design) {
+        SvContext *sv = new SvContext(design);
+        sv->setFacets(facet::extractFacets(design, facet::methodologies()));
+        out.context.reset(sv);
+    } else {
+        out.context.reset(new lint::run::Context());
+    }
     std::unordered_map<int32_t, std::string> files;
     for (size_t i=0; i<sources.paths().size(); i++) {
         files[static_cast<int32_t>(i)] = sources.paths()[i];

@@ -31,6 +31,7 @@
 #include "SvContext.h"
 #include "Syntax.h"
 #include "rules/Rule.h"
+#include "svcheck/facet/Registry.h"
 #include "slang/ast/Compilation.h"
 #include "slang/ast/symbols/CompilationUnitSymbols.h"
 #include "slang/diagnostics/DiagnosticEngine.h"
@@ -295,6 +296,9 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
     if (p.design) {
         m_sv = new SvContext(p.design.get());
         m_context.reset(m_sv);
+        auto tExtract = Clock::now();
+        m_sv->setFacets(facet::extractFacets(p.design.get(), facet::methodologies()));
+        m_stats.extractS = secs(tExtract, Clock::now());
     } else {
         m_context.reset(new lint::run::Context());
     }

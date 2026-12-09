@@ -150,8 +150,8 @@ def test_json(tb):
 def test_stats(tb):
     r = svcheck(tb, "-f", "tb.f", "--rules", "r.yaml", "--format", "json", "--stats")
     st = json.loads(r.stdout)["stats"]
-    for k in ("parse_s", "elaborate_s", "lower_s", "classify_s", "rules_s", "index_s",
-              "total_s"):
+    for k in ("parse_s", "elaborate_s", "lower_s", "extract_s", "classify_s", "rules_s",
+              "index_s", "total_s"):
         assert st[k] >= 0, k
     assert st["total_s"] >= st["parse_s"] + st["elaborate_s"]
     assert st["heap"]["lowered"] >= st["heap"]["parsed"] > 0

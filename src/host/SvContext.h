@@ -37,6 +37,7 @@
 #include <unordered_map>
 #include <vector>
 #include "run/Context.h"
+#include "svcheck/facet/Extract.h"
 #include "svcheck/sem/IClass.h"
 #include "svcheck/sem/IDesign.h"
 #include "svcheck/sem/IUnit.h"
@@ -88,8 +89,13 @@ public:
     /** The model, whose units and dependencies applyContexts() made. */
     sem::IDesign *design() const { return m_design; }
 
+    /** The extract phase's result, one entry per module run (facet::extractFacets). */
+    void setFacets(std::vector<facet::Extracted> facets) { m_facets = std::move(facets); }
+    const std::vector<facet::Extracted> &facets() const { return m_facets; }
+
 private:
     sem::IDesign                                                        *m_design;
+    std::vector<facet::Extracted>                                       m_facets;
     std::vector<ConfigContext>                                          m_config;
     std::string                                                         m_configDir;
     // Each labelled carrier's unit; m_selects only those with a label that

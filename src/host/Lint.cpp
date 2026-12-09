@@ -398,6 +398,19 @@ bool needsCompilation(const lint::rules::Rule &r) {
         || !neededModules(r).empty();
 }
 
+// The modules the functions called need: a module's own, or every module
+// ("") for a core function reading facets.
+static void addCallModules(const std::vector<const lint::cel::Overload *> &calls,
+                           std::set<std::string> &out) {
+    for (const lint::cel::Overload *o : calls) {
+        if (!o->module.empty()) {
+            out.insert(o->module);
+        } else if (o->facets) {
+            out.insert("");
+        }
+    }
+}
+
 std::set<std::string> neededModules(const lint::rules::Rule &r) {
     std::set<std::string> out;
     for (const lint::rules::KindSet *k : {&r.m_match, &r.m_inside.kind, &r.m_notInside.kind}) {
@@ -407,20 +420,20 @@ std::set<std::string> neededModules(const lint::rules::Rule &r) {
             }
         }
     }
-    for (const lint::cel::Overload *o : r.m_calls) {
-        if (!o->module.empty()) {
-            out.insert(o->module);
-        }
-    }
+    addCallModules(r.m_calls, out);
     return out;
 }
 
 std::vector<const facet::IMethodology *> modulesFor(
-        const std::vector<const lint::rules::Rule *> &rules) {
+        const std::vector<const lint::rules::Rule *> &rules,
+        const std::vector<const lint::rules::Classifier *> &classifiers) {
     std::set<std::string> names;
     for (const lint::rules::Rule *r : rules) {
         std::set<std::string> n = neededModules(*r);
         names.insert(n.begin(), n.end());
+    }
+    for (const lint::rules::Classifier *c : classifiers) {
+        addCallModules(c->calls, names);
     }
     if (names.count("")) {
         return facet::methodologies();

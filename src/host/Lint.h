@@ -46,6 +46,7 @@ namespace svcheck {
 namespace lint {
 namespace rules {
 class Rule;
+struct Classifier;
 }
 }
 
@@ -190,11 +191,13 @@ bool needsCompilation(const lint::rules::Rule &r);
 std::set<std::string> neededModules(const lint::rules::Rule &r);
 
 /**
- * The modules to extract for `rules`: those they need, each after the
- * modules it depends on; every registered one when a rule needs "".
+ * The modules to extract for `rules` and the `classifiers` that run with
+ * them: those they need, each after the modules it depends on; every
+ * registered one when one of them needs "" (a classifier calling `roles`).
  */
 std::vector<const facet::IMethodology *> modulesFor(
-    const std::vector<const lint::rules::Rule *> &rules);
+    const std::vector<const lint::rules::Rule *> &rules,
+    const std::vector<const lint::rules::Classifier *> &classifiers = {});
 
 /**
  * Why rule `r` cannot run on `lc` because a module it needs is absent (not

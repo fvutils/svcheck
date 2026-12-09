@@ -451,6 +451,22 @@ Value subclassesImpl(CallArgs &c) {
     return semList(std::vector<sem::ISemNode *>(subs.begin(), subs.end()));
 }
 
+// The roles the methodology modules give a class (Q-MA4): its unit
+// contexts are classified from them.
+Value rolesImpl(CallArgs &c) {
+    auto *ctx = dynamic_cast<const SvContext *>(c.host);
+    auto *cls = dynamic_cast<sem::IClass *>(semOf(c[0]));
+    if (!ctx || !cls) {
+        return Value::mkList({});
+    }
+    cel::ValueList l;
+    for (const std::string &r : ctx->rolesOf(cls)) {
+        l.push_back(Value::string(r));
+    }
+    c.steps = 1 + l.size();
+    return Value::mkList(std::move(l));
+}
+
 // The specialisations of a generic class: every type in the design whose
 // class is `c` and that has type arguments (svcheck-plan P2.4: the config
 // class a bench specialises with a virtual interface, fwvip style).
@@ -722,6 +738,18 @@ void registerSvLib(cel::FunctionRegistry &r) {
         "derives from `c` (a base library's class, svcheck-plan P1.6b). Empty for a node "
         "that is not a class. One step per class returned.")
         .nullable = true;
+    {
+        cel::Overload &o = r.add("roles_node", "roles(node) -> list(string)", &rolesImpl,
+            C::Custom,
+            "The roles the methodology modules give a class, as its `ComponentType` has "
+            "them: `\"agent\" in roles(c)`. The UVM module's are `test`, `env`, `agent`, "
+            "`driver`, `monitor`, `sequencer`, `scoreboard` and `subscriber`, by the uvm_pkg "
+            "class it derives from. Empty for a node that is not a class, or a class no "
+            "module models. A rule or classifier calling it has every module's facets "
+            "extracted. One step, and one per role.");
+        o.nullable = true;
+        o.facets = true;
+    }
     r.add("specializations_node", "specializations(node) -> list(TypeRef)",
         &specializationsImpl, C::Custom,
         "The specialisations of a generic class anywhere in the design, as types with "

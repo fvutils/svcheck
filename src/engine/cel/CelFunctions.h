@@ -109,6 +109,9 @@ struct Overload {
     // The methodology module whose facets the function reads ("uvm"); empty
     // for the standard and host libraries. A rule calling it needs the module.
     std::string         module;
+    // A core function that reads every module's facets (`roles`): a rule
+    // calling it needs every module present.
+    bool                facets = false;
     std::string         doc;
     std::string         display;            // "string.contains(string) -> bool"
     // False: accepted by the evaluator (the conformance suite uses it) but

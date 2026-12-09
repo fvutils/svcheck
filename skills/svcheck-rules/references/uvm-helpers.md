@@ -141,6 +141,10 @@ the file's rules, for `applies_to: { unit: agent }`.
   ```
   classes(p).exists(c, !based(c) && is(c, base))
   ```
+- `holds_role(p, r)`: Package p holds a unit class with the UVM module's role r.
+  ```
+  classes(p).exists(c, !based(c) && r in roles(c))
+  ```
 - `user(c)`
   ```
   !c.inLibrary && !based(c)

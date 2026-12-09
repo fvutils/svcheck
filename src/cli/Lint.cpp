@@ -939,7 +939,12 @@ int runLint(slang::driver::Driver &driver, const LintOptions &opts) {
             selected.push_back(r);
         }
     }
-    std::vector<const facet::IMethodology *> modules = host::modulesFor(selected);
+    // A built-in pack's classifiers run only with one of its rules selected
+    // (LintEngine::run); those that call `roles` need the modules' facets.
+    bool builtinSelected = std::any_of(selected.begin(), selected.end(),
+        [](const lint::rules::Rule *r) { return r->m_builtin; });
+    std::vector<const facet::IMethodology *> modules =
+        host::modulesFor(selected, engine.classifiers(builtinSelected));
     host::LintCompilation lc(driver, opts.layer, opts.libraryDirs, &modules);
     (void)driver.reportDiagnostics(/*quiet*/ true);
     for (const std::string &u : lc.unparsed()) {

@@ -1239,6 +1239,11 @@ private:
                 cel::CelChecker chk(env);
                 cel::CheckResult res = chk.check(parsed.get(), src, &want, key);
                 checkErrors(res.errors);
+                for (const cel::Overload *o : res.overloads) {
+                    if (std::find(c->calls.begin(), c->calls.end(), o) == c->calls.end()) {
+                        c->calls.push_back(o);
+                    }
+                }
                 e = std::move(res.expr);
             };
             if (!n->get("when")) {

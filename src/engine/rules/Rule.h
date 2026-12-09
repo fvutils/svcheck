@@ -111,6 +111,7 @@ struct Classifier {
     cel::ExprUP                 name;               // string: the unit's name; null: the carrier's
     cel::ExprUP                 joins;              // list(node): carriers joining the unit; or null
     std::vector<RuleOption>     options;            // the file options it reads, at their defaults
+    std::vector<const cel::Overload *> calls;       // the functions it calls (module needs)
     std::string                 file;
     yaml::Mark                  mark;
 };

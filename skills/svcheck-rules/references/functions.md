@@ -556,6 +556,12 @@ The context unit of the node (experimental): that of the innermost carrier, the 
 
 The classes whose base is the class given, in declaration order, user and library code: `subclasses(c).exists(s, s.carrier != c.carrier)` says another package derives from `c` (a base library's class). Empty for a node that is not a class. One step per class returned.
 
+### `roles`
+
+- `roles(node) -> list(string)`
+
+The roles the methodology modules give a class, as its `ComponentType` has them: `"agent" in roles(c)`. The UVM module's are `test`, `env`, `agent`, `driver`, `monitor`, `sequencer`, `scoreboard` and `subscriber`, by the uvm_pkg class it derives from. Empty for a node that is not a class, or a class no module models. A rule or classifier calling it has every module's facets extracted. One step, and one per role.
+
 ### `specializations`
 
 - `specializations(node) -> list(TypeRef)`

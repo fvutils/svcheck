@@ -157,6 +157,38 @@ def test_component_types_have_roles_and_endpoints(tmp_path):
     ], r.stderr
 
 
+
+ROLE_RULES = """\
+sv-rules:
+  version: 1
+  rules:
+    - id: UVMT005
+      name: class-role
+      tier: suspicious
+      summary: a class with a role
+      message: "class ${node.name} roles=${roles(node)}"
+      match: { kind: Class }
+      where: "!node.inLibrary && roles(node).size() > 0"
+"""
+
+
+@pytest.mark.skipif(not os.path.isfile(os.path.join(UVM, "uvm_pkg.sv")),
+                    reason="UVM is not in packages/ (ivpm update)")
+def test_roles_of_a_class_come_from_the_module(tmp_path):
+    # `roles` is core: a rule calling it has every module's facets extracted.
+    (tmp_path / "tb.sv").write_text(AGENT_TB)
+    (tmp_path / "r.yaml").write_text(ROLE_RULES)
+    r = svcheck(tmp_path, "+incdir+" + UVM, os.path.join(UVM, "uvm_pkg.sv"), "tb.sv",
+                "--rules", "r.yaml", "--format", "json")
+    msgs = sorted(f["message"] for f in json.loads(r.stdout)["findings"])
+    assert msgs == [
+        "class base_sb roles=scoreboard",
+        "class my_driver roles=driver",
+        "class my_monitor roles=monitor",
+        "class my_sb roles=scoreboard",
+    ], r.stderr
+
+
 TREE_TB = """\
 `include "uvm_macros.svh"
 package tb_pkg;

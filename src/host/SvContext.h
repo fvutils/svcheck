@@ -93,6 +93,13 @@ public:
     void setFacets(std::vector<facet::Extracted> facets) { m_facets = std::move(facets); }
     const std::vector<facet::Extracted> &facets() const { return m_facets; }
 
+    /**
+     * The roles the modules give class `c` (ComponentType.roles, each
+     * module's in turn; svcheck-methodology-api Q-MA4). Empty for a class no
+     * module models. The index is built on the first call.
+     */
+    const std::vector<std::string> &rolesOf(const sem::IClass *c) const;
+
 private:
     sem::IDesign                                                        *m_design;
     std::vector<facet::Extracted>                                       m_facets;
@@ -104,6 +111,8 @@ private:
     std::unordered_map<const sem::ISemNode *, sem::IUnit *>              m_selects;
     mutable std::unordered_map<const sem::IClass *, std::vector<sem::IClass *>> m_subclasses;
     mutable bool                                                        m_subclassesBuilt = false;
+    mutable std::unordered_map<const sem::IClass *, std::vector<std::string>> m_roles;
+    mutable bool                                                        m_rolesBuilt = false;
 };
 
 }

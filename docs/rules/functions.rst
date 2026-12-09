@@ -1561,6 +1561,25 @@ The classes declared in a package, definition or class, nested ones too, in decl
 
 The classes whose base is the class given, in declaration order, user and library code: ``subclasses(c).exists(s, s.carrier != c.carrier)`` says another package derives from ``c`` (a base library's class, svcheck-plan P1.6b). Empty for a node that is not a class. One step per class returned.
 
+.. _rule-fn-roles-node:
+
+``roles``
+~~~~~~~~~
+
+**Level:** L0; **Scope:** file
+
+.. list-table::
+   :header-rows: 1
+
+   * - Signature
+     - Cost
+     - Overload
+   * - ``roles(node) -> list(string)``
+     - custom
+     - ``roles_node``
+
+The roles the methodology modules give a class, as its ``ComponentType`` has them: ``"agent" in roles(c)``. The UVM module's are ``test``, ``env``, ``agent``, ``driver``, ``monitor``, ``sequencer``, ``scoreboard`` and ``subscriber``, by the uvm_pkg class it derives from. Empty for a node that is not a class, or a class no module models. A rule or classifier calling it has every module's facets extracted. One step, and one per role.
+
 .. _rule-fn-specializations-node:
 
 ``specializations``

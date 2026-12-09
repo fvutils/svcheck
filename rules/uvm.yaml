@@ -76,6 +76,8 @@ sv-rules:
 
     # ---- Contexts (sv-contexts.md; svcheck-plan P1.6b, P2.4). The unit axis,
     # by content only: a unit's kind comes from what its classes derive from.
+    # For components, that is the role the UVM module gives the class
+    # (`roles`; one vocabulary, Q-MA4); sequences and register models have none.
     # Convention (names) never selects (Q-CX4); P2.6's presets add it, for the
     # consistency rule. Library code is not classified (P1-21).
     #
@@ -85,28 +87,30 @@ sv-rules:
     is_config_db(t): >-
       t != null && t.classDecl != null && t.classDecl.qname == "uvm_pkg::uvm_config_db"
     holds(p, base): classes(p).exists(c, !based(c) && is(c, base))
+    # Package p holds a unit class with the UVM module's role r (Q-MA4).
+    holds_role(p, r): classes(p).exists(c, !based(c) && r in roles(c))
     user(c): "!c.inLibrary && !based(c)"
   contexts:
     # Classes: the innermost carriers, so an in-context rule reads a class's
     # own kind in a mixed package (Q-CX3).
     - { label: agent, axis: unit, carrier: Class,
-        when: 'user(carrier) && is(carrier, "uvm_agent")' }
+        when: 'user(carrier) && "agent" in roles(carrier)' }
     - { label: env, axis: unit, carrier: Class,
-        when: 'user(carrier) && is(carrier, "uvm_env")' }
+        when: 'user(carrier) && "env" in roles(carrier)' }
     - { label: test, axis: unit, carrier: Class,
-        when: 'user(carrier) && is(carrier, "uvm_test")' }
+        when: 'user(carrier) && "test" in roles(carrier)' }
     # An agent's parts (Q-CX5, P2.4): in a mixed package a class's context is
     # what it is. A sequencer is not one: an env's virtual sequencer is a
     # uvm_sequencer too. Nor is a scoreboard an env's: CORE-V's uvml_sb_pkg is
     # a library of them, which became an env.
     - { label: agent, axis: unit, carrier: Class,
-        when: 'user(carrier) && (is(carrier, "uvm_driver") || is(carrier, "uvm_monitor"))' }
+        when: 'user(carrier) && roles(carrier).exists(r, r in ["driver", "monitor"])' }
     # Packages, on the same evidence, so that content and convention meet on
     # one carrier and a disagreement is noted (Q-CX4).
     - label: agent
       axis: unit
       carrier: Package
-      when: '!carrier.inLibrary && holds(carrier, "uvm_agent")'
+      when: '!carrier.inLibrary && holds_role(carrier, "agent")'
       # Two content joins (Q-CX5): an interface the package fetches from
       # config_db as a virtual interface (lowRISC), and one a class of the
       # package is specialised with, wherever that is (fwvip's config_p
@@ -119,9 +123,9 @@ sv-rules:
           .map(t, t.args.filter(a, a.isVirtualInterface)).flatten()
           .map(a, a.ifaceDecl)
     - { label: env, axis: unit, carrier: Package,
-        when: '!carrier.inLibrary && holds(carrier, "uvm_env")' }
+        when: '!carrier.inLibrary && holds_role(carrier, "env")' }
     - { label: test, axis: unit, carrier: Package,
-        when: '!carrier.inLibrary && holds(carrier, "uvm_test")' }
+        when: '!carrier.inLibrary && holds_role(carrier, "test")' }
     - { label: base-lib, axis: unit, carrier: Package,
         when: '!carrier.inLibrary && classes(carrier).exists(c, based(c) && is(c, "uvm_component"))' }
     # A package of sequences (and their items) with no component: a sequence

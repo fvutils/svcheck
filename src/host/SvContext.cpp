@@ -24,6 +24,8 @@
 #include "reflect/Reflect.h"
 #include "pipeline/Glob.h"
 #include "run/Classify.h"
+#include "svcheck/facet/IComponentType.h"
+#include "svcheck/facet/IFacetSet.h"
 #include "svcheck/sem/IClass.h"
 #include "svcheck/sem/IDefinition.h"
 #include "svcheck/sem/IPackage.h"
@@ -251,6 +253,28 @@ const std::vector<sem::IClass *> &SvContext::subclassesOf(const sem::IClass *c) 
     static const std::vector<sem::IClass *> none;
     auto it = m_subclasses.find(c);
     return it == m_subclasses.end() ? none : it->second;
+}
+
+const std::vector<std::string> &SvContext::rolesOf(const sem::IClass *c) const {
+    if (!m_rolesBuilt) {
+        for (const facet::Extracted &e : m_facets) {
+            if (!e.set) {
+                continue;
+            }
+            for (const facet::IComponentTypeUP &t : e.set->getTypes()) {
+                std::vector<std::string> &out = m_roles[t->getCls()];
+                for (const std::string &r : t->getRoles()) {
+                    if (std::find(out.begin(), out.end(), r) == out.end()) {
+                        out.push_back(r);
+                    }
+                }
+            }
+        }
+        m_rolesBuilt = true;
+    }
+    static const std::vector<std::string> none;
+    auto it = m_roles.find(c);
+    return it == m_roles.end() ? none : it->second;
 }
 
 sem::IUnit *SvContext::contextOf(const rf::Node &n, const std::string &axis) const {

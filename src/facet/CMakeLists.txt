@@ -23,7 +23,7 @@ if (NOT _facet_rc EQUAL 0)
 endif()
 
 file(GLOB _facet_src "${_facet_dir}/*.cpp" "${_facet_dir}/reflect/*.cpp")
-add_library(svcheck_facet STATIC ${_facet_src} Registry.cpp Layer.cpp)
+add_library(svcheck_facet STATIC ${_facet_src} Registry.cpp Layer.cpp ModelIndex.cpp)
 # The generated headers name the model's as "sem/IClass.h".
 get_target_property(_sem_inc svcheck_sem INTERFACE_INCLUDE_DIRECTORIES)
 target_include_directories(svcheck_facet

@@ -4,6 +4,6 @@
 # raise BASE to the next version. CI fills SUFFIX on branch builds with a
 # PEP 440 dev + local segment (.dev<run>+gh.g<sha>), which PyPI rejects, so a
 # CI wheel can never be released.
-BASE = "0.1.0"
+BASE = "0.2.0"
 SUFFIX = ""
 version = BASE + SUFFIX

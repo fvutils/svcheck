@@ -199,9 +199,12 @@ everything. Build with `packages/python/bin/ninja -C build` instead.
 - slang issues are tracked locally, not upstream: each in `patches/slang/` with a patch that ivpm
   applies to the slang archive (`patches:` on both `slang` entries in `ivpm.yaml`) and a repro
   that `tests/host/test_slang_patches.py` compiles. After `ivpm update` changes slang's sources,
-  rebuild. Instance caching stays on; the patches make it safe.
+  rebuild. Instance caching stays on; the patches make it safe. If `ivpm update` refuses to
+  re-patch slang (drift status "unknown": an older ivpm kept no base archive), delete
+  `packages/slang` and rerun it.
 - The version lives only in `python/svcheck/__version__.py` (`BASE` + `SUFFIX`); CMake reads it.
-  A release is a `v<BASE>` tag; CI stamps `SUFFIX` on branch builds.
+  A release is a `v<BASE>` tag; CI stamps `SUFFIX` on branch builds. Push the tag to `origin`
+  (Forgejo); it mirrors to GitHub within a minute, and GitHub's CI publishes to PyPI.
 
 ## CI
 

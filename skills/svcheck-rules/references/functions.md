@@ -562,6 +562,12 @@ The classes whose base is the class given, in declaration order, user and librar
 
 The roles the methodology modules give a class, as its `ComponentType` has them: `"agent" in roles(c)`. The UVM module's are `test`, `env`, `agent`, `driver`, `monitor`, `sequencer`, `scoreboard` and `subscriber`, by the uvm_pkg class it derives from. Empty for a node that is not a class, or a class no module models. A rule or classifier calling it has every module's facets extracted. One step, and one per role.
 
+### `creators`
+
+- `creators(node) -> list(Class)`
+
+The classes whose own code makes the class given, as the methodology modules find it (UVM: a `type_id::create` or `new` in a build_phase): `creators(c).exists(p, "agent" in roles(p))` says an agent builds `c`, whether or not a test reaches it (sv-contexts). Empty for a node that is not a class. A rule or classifier calling it has every module's facets extracted. One step, and one per class returned.
+
 ### `specializations`
 
 - `specializations(node) -> list(TypeRef)`

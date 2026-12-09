@@ -17,6 +17,7 @@
  * Always registered: compiled into libsvcheck, it adds itself to the
  * methodology registry at load time.
  */
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <optional>
@@ -614,6 +615,10 @@ public:
                 n->setByNew(c.by == facet::CreatedBy::New);
                 n->setInLoop(c.inLoop);
                 cx.build().add(n, c.site);
+                std::vector<sem::IClass *> &parts = types[cls]->getParts();
+                if (c.req && std::find(parts.begin(), parts.end(), c.req) == parts.end()) {
+                    parts.push_back(c.req);
+                }
                 return true;
             }, [](sem::IExpr *) {});
             if (!ok) {

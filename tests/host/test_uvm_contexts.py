@@ -186,3 +186,85 @@ def test_the_positive_corpus_fires():
         ("SVCHK-UVM038", "tb_pkg.sv", 4), ("SVCHK-UVM037", "tb_pkg.sv", 68),
         ("SVCHK-UVM037", "tb_pkg.sv", 72)]
     assert all("in agent apb_monitor" in f["message"] for f in found[1:])
+
+
+MIXED = """\
+`include "uvm_macros.svh"
+package tb_pkg;
+  import uvm_pkg::*;
+  class my_item extends uvm_sequence_item;
+    `uvm_object_utils(my_item)
+    function new(string name = ""); super.new(name); endfunction
+  endclass
+  class my_sqr extends uvm_sequencer #(my_item);
+    `uvm_component_utils(my_sqr)
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+  endclass
+  class my_sb extends uvm_scoreboard;
+    `uvm_component_utils(my_sb)
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+  endclass
+  class my_cov extends uvm_component;
+    `uvm_component_utils(my_cov)
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+  endclass
+  class my_agent extends uvm_agent;
+    `uvm_component_utils(my_agent)
+    my_sqr sqr;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void build_phase(uvm_phase phase);
+      sqr = my_sqr::type_id::create("sqr", this);
+    endfunction
+  endclass
+  class my_env extends uvm_env;
+    `uvm_component_utils(my_env)
+    my_agent agent;
+    my_sb sb;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void build_phase(uvm_phase phase);
+      agent = my_agent::type_id::create("agent", this);
+      sb = my_sb::type_id::create("sb", this);
+    endfunction
+  endclass
+  // No test builds this env: its parts still take its context.
+  class spare_env extends uvm_env;
+    `uvm_component_utils(spare_env)
+    my_cov cov;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void build_phase(uvm_phase phase);
+      cov = new("cov", this);
+    endfunction
+  endclass
+  class my_test extends uvm_test;
+    `uvm_component_utils(my_test)
+    my_env env;
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void build_phase(uvm_phase phase);
+      env = my_env::type_id::create("env", this);
+    endfunction
+  endclass
+endpackage
+"""
+
+
+def test_a_part_takes_its_creators_context(tmp_path):
+    """Q-CX5 (svcheck-plan P2.7b): in a mixed package, a class with no unit
+    role of its own takes the context of the class that creates it."""
+    rules = _rule_file(str(tmp_path), """\
+sv-rules:
+  version: 1
+  uses: [uvm.yaml]
+  rules:
+    - id: ACME004
+      name: c
+      tier: suspicious
+      summary: s
+      message: "${node.name} in ${context(node, 'unit').labels.join(',')}"
+      match: { kind: Class }
+      where: '!node.inLibrary && is_component(node) && context(node, "unit") != null'
+""")
+    ctx = _lint({"tb.sv": MIXED}, rules)
+    msgs = sorted(f["message"] for f in ctx["findings"] if f["code"] == "ACME004")
+    assert msgs == [
+        "my_agent in agent", "my_cov in env", "my_env in env", "my_sb in env",
+        "my_sqr in agent", "my_test in test", "spare_env in env"]

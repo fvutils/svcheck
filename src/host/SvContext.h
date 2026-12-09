@@ -100,7 +100,17 @@ public:
      */
     const std::vector<std::string> &rolesOf(const sem::IClass *c) const;
 
+    /**
+     * The classes whose code makes class `c` (ComponentType.parts, inverted;
+     * sv-contexts Q-CX5), in the order the modules list them, each once.
+     * Built with rolesOf's index.
+     */
+    const std::vector<const sem::IClass *> &creatorsOf(const sem::IClass *c) const;
+
 private:
+    // rolesOf's and creatorsOf's index, from every module's ComponentTypes.
+    void buildRoles() const;
+
     sem::IDesign                                                        *m_design;
     std::vector<facet::Extracted>                                       m_facets;
     std::vector<ConfigContext>                                          m_config;
@@ -112,6 +122,7 @@ private:
     mutable std::unordered_map<const sem::IClass *, std::vector<sem::IClass *>> m_subclasses;
     mutable bool                                                        m_subclassesBuilt = false;
     mutable std::unordered_map<const sem::IClass *, std::vector<std::string>> m_roles;
+    mutable std::unordered_map<const sem::IClass *, std::vector<const sem::IClass *>> m_creators;
     mutable bool                                                        m_rolesBuilt = false;
 };
 

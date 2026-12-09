@@ -467,6 +467,23 @@ Value rolesImpl(CallArgs &c) {
     return Value::mkList(std::move(l));
 }
 
+// The classes whose code makes a class (sv-contexts Q-CX5): a part's
+// context can come from its creator's.
+Value creatorsImpl(CallArgs &c) {
+    auto *ctx = dynamic_cast<const SvContext *>(c.host);
+    auto *cls = dynamic_cast<sem::IClass *>(semOf(c[0]));
+    if (!ctx || !cls) {
+        return Value::mkList({});
+    }
+    const std::vector<const sem::IClass *> &by = ctx->creatorsOf(cls);
+    c.steps = 1 + by.size();
+    std::vector<sem::ISemNode *> out;
+    for (const sem::IClass *k : by) {
+        out.push_back(const_cast<sem::IClass *>(k));
+    }
+    return semList(out);
+}
+
 // The specialisations of a generic class: every type in the design whose
 // class is `c` and that has type arguments (svcheck-plan P2.4: the config
 // class a bench specialises with a virtual interface, fwvip style).
@@ -747,6 +764,18 @@ void registerSvLib(cel::FunctionRegistry &r) {
             "class it derives from. Empty for a node that is not a class, or a class no "
             "module models. A rule or classifier calling it has every module's facets "
             "extracted. One step, and one per role.");
+        o.nullable = true;
+        o.facets = true;
+    }
+    {
+        cel::Overload &o = r.add("creators_node", "creators(node) -> list(Class)",
+            &creatorsImpl, C::Custom,
+            "The classes whose own code makes the class given, as the methodology modules "
+            "find it (UVM: a `type_id::create` or `new` in a build_phase): "
+            "`creators(c).exists(p, \"agent\" in roles(p))` says an agent builds `c`, "
+            "whether or not a test reaches it (sv-contexts Q-CX5). Empty for a node that is "
+            "not a class. A rule or classifier calling it has every module's facets "
+            "extracted. One step, and one per class returned.");
         o.nullable = true;
         o.facets = true;
     }

@@ -255,26 +255,45 @@ const std::vector<sem::IClass *> &SvContext::subclassesOf(const sem::IClass *c) 
     return it == m_subclasses.end() ? none : it->second;
 }
 
-const std::vector<std::string> &SvContext::rolesOf(const sem::IClass *c) const {
-    if (!m_rolesBuilt) {
-        for (const facet::Extracted &e : m_facets) {
-            if (!e.set) {
-                continue;
+void SvContext::buildRoles() const {
+    for (const facet::Extracted &e : m_facets) {
+        if (!e.set) {
+            continue;
+        }
+        for (const facet::IComponentTypeUP &t : e.set->getTypes()) {
+            std::vector<std::string> &out = m_roles[t->getCls()];
+            for (const std::string &r : t->getRoles()) {
+                if (std::find(out.begin(), out.end(), r) == out.end()) {
+                    out.push_back(r);
+                }
             }
-            for (const facet::IComponentTypeUP &t : e.set->getTypes()) {
-                std::vector<std::string> &out = m_roles[t->getCls()];
-                for (const std::string &r : t->getRoles()) {
-                    if (std::find(out.begin(), out.end(), r) == out.end()) {
-                        out.push_back(r);
-                    }
+            for (const sem::IClass *p : t->getParts()) {
+                std::vector<const sem::IClass *> &by = m_creators[p];
+                if (p && std::find(by.begin(), by.end(), t->getCls()) == by.end()) {
+                    by.push_back(t->getCls());
                 }
             }
         }
-        m_rolesBuilt = true;
+    }
+    m_rolesBuilt = true;
+}
+
+const std::vector<std::string> &SvContext::rolesOf(const sem::IClass *c) const {
+    if (!m_rolesBuilt) {
+        buildRoles();
     }
     static const std::vector<std::string> none;
     auto it = m_roles.find(c);
     return it == m_roles.end() ? none : it->second;
+}
+
+const std::vector<const sem::IClass *> &SvContext::creatorsOf(const sem::IClass *c) const {
+    if (!m_rolesBuilt) {
+        buildRoles();
+    }
+    static const std::vector<const sem::IClass *> none;
+    auto it = m_creators.find(c);
+    return it == m_creators.end() ? none : it->second;
 }
 
 sem::IUnit *SvContext::contextOf(const rf::Node &n, const std::string &axis) const {

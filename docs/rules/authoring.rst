@@ -291,7 +291,10 @@ agent class and an env class is ``{agent, env}``). A labelled class joins its
 package's unit, unless the package is **mixed** (more than one label on the
 axis). Inside a mixed package a class's context is its own: an unlabelled
 class there has no context on that axis, so an agent rule does not run on a
-sequence or scoreboard beside the agent. A classifier's ``joins:`` gives other
+sequence or scoreboard beside the agent. The UVM pack labels a component class
+with no unit role of its own (a sequencer, a scoreboard) from the class whose
+build_phase creates it (``creators(c)``): a sequencer an agent creates is the
+agent's, a scoreboard an env creates is the env's. A classifier's ``joins:`` gives other
 carriers its label and unit: an interface the package fetches from
 ``config_db``, or one a class of the package is specialised with anywhere
 (``specializations(c)``)::

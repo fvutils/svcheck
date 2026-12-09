@@ -85,6 +85,15 @@ the file's rules, for `applies_to: { unit: agent }`.
   ```
   is(c, "uvm_port_base")
   ```
+- `unit_role(c)`: The unit a component class is by its own role ("agent" for an agent's driver or monitor), else "".
+  ```
+  roles(c).exists(r, r in ["agent", "driver", "monitor"]) ? "agent" :
+  "env" in roles(c) ? "env" : "test" in roles(c) ? "test" : ""
+  ```
+- `part(c)`: A user class with no unit role: its unit is its creator's.
+  ```
+  user(c) && unit_role(c) == 
+  ```
 
 ## Phases: the common phases, as methods of uvm_component
 

@@ -43,6 +43,13 @@ sv-rules:
     is_scoreboard(c): is(c, "uvm_scoreboard")
     # TLM ports, exports and imps: built with new() by convention.
     is_port(c): is(c, "uvm_port_base")
+    # The unit a component class is by its own role ("agent" for an agent's
+    # driver or monitor), else "".
+    unit_role(c): >-
+      roles(c).exists(r, r in ["agent", "driver", "monitor"]) ? "agent" :
+      "env" in roles(c) ? "env" : "test" in roles(c) ? "test" : ""
+    # A user class with no unit role: its unit is its creator's.
+    part(c): user(c) && unit_role(c) == ""
 
     # ---- Phases: the common phases, as methods of uvm_component.
     PHASES: >-
@@ -105,6 +112,16 @@ sv-rules:
     # a library of them, which became an env.
     - { label: agent, axis: unit, carrier: Class,
         when: 'user(carrier) && roles(carrier).exists(r, r in ["driver", "monitor"])' }
+    # A part with no unit role of its own (a sequencer, a scoreboard, a
+    # subscriber) takes its creator's (Q-CX5, P2.7b): what an agent's
+    # build_phase makes is the agent's, what an env's makes the env's. One
+    # level: a creator's own role, not one it took from its creator.
+    - { label: agent, axis: unit, carrier: Class,
+        when: 'part(carrier) && creators(carrier).exists(p, unit_role(p) == "agent")' }
+    - { label: env, axis: unit, carrier: Class,
+        when: 'part(carrier) && creators(carrier).exists(p, unit_role(p) == "env")' }
+    - { label: test, axis: unit, carrier: Class,
+        when: 'part(carrier) && creators(carrier).exists(p, unit_role(p) == "test")' }
     # Packages, on the same evidence, so that content and convention meet on
     # one carrier and a disagreement is noted (Q-CX4).
     - label: agent

@@ -125,6 +125,9 @@ classes:
             cls: the class
             roles: the module's words for it (`driver`, `agent`; `runnable`)
             endpoints: its endpoints
+            parts: the component classes its own code makes (UVM: its build_phase's
+                creates), whether or not a root reaches it; their context can come
+                from it (sv-contexts Q-CX5)
     data:
     - cls:
         type: P<sem::Class>
@@ -134,6 +137,9 @@ classes:
         type: list<string>
     - endpoints:
         type: list<UP<EndpointDecl>>
+    - parts:
+        type: list<P<sem::Class>>
+        visit: false
 
 - Instance:
     super: FacetNode

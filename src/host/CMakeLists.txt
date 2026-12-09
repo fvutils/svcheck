@@ -42,5 +42,5 @@ add_library(svcheck_host STATIC ${_host_src} "${_schema_cpp}" "${_warn_cpp}")
 target_include_directories(svcheck_host
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
   PRIVATE "${SVCHECK_SEM_IMPL_DIR}")
-target_link_libraries(svcheck_host PUBLIC svcheck_engine svcheck_sem svcheck_lower slang::slang)
+target_link_libraries(svcheck_host PUBLIC svcheck_engine svcheck_sem svcheck_facet svcheck_lower slang::slang)
 set_target_properties(svcheck_host PROPERTIES POSITION_INDEPENDENT_CODE ON)

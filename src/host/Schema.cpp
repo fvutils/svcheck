@@ -25,6 +25,7 @@
 #include "Schema.h"
 #include "SemModel.h"
 #include "Syntax.h"
+#include "svcheck/facet/Layer.h"
 
 namespace svcheck {
 namespace host {
@@ -333,12 +334,18 @@ void installSchema(SemanticLayer layer) {
     }
 
     // Fixed before any is appended: wrappers and refs point into it.
-    s_layers.reserve(s_added.size() + 2);
+    s_layers.reserve(s_added.size() + 3);
     if (s_semantic) {
         s_layers.push_back(Layer{"svcheck::sem", s_semantic, &classifySem, true});
     }
     s_layers.push_back(Layer{"svcheck::syntax", &syntaxSchema(), nullptr, false});
     const Layer *syntax = &s_layers.back();
+    // The core facets point into the model; always installed with it (the
+    // order is fixed per process, and an unused layer costs nothing).
+    if (s_semantic) {
+        s_layers.push_back(Layer{"svcheck::facet", &facet::facetSchema(),
+            &facet::classifyFacet, true});
+    }
     for (const SchemaLayer &a : s_added) {
         s_layers.push_back(Layer{a.ns, a.schema, a.classify, true});
     }

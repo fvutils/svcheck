@@ -71,8 +71,8 @@ struct SchemaLayer {
 };
 
 /**
- * Adds `l` to the layers installSchema() merges, after the syntax schema
- * and earlier added layers. Call before installSchema(); `l` must outlive
+ * Adds `l` to the layers installSchema() merges, after the syntax schema,
+ * the core facets (svcheck::facet, with the model) and earlier added layers. Call before installSchema(); `l` must outlive
  * the process.
  */
 void addSchemaLayer(const SchemaLayer &l);

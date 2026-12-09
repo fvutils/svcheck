@@ -1,0 +1,301 @@
+#****************************************************************************
+#* facet.yaml -- the core facets (svcheck-methodology-api §3; svcheck-plan
+#* P2.7a). Namespace svcheck::facet, a schema layer of its own.
+#*
+#* Methodology-neutral kinds a methodology module (UVM, FW-HDL) extracts
+#* from the model: a component tree built in code, endpoints wired with
+#* `connect`, the tree's edge bound to RTL interface instances. A module's
+#* own kinds derive from FacetNode.
+#*
+#* A field typed P<sem::X> points into the model layer: it is never a child
+#* (`visit: false`) and never a constructor parameter (`is_ctor: false`;
+#* gen-pyext rejects one). Field lists are first drafts, fixed against the
+#* UVM and FW-HDL extractors in P2.7b/c.
+#****************************************************************************
+enums:
+- Certainty:
+    doc: How sure the extractor is that a facet holds.
+    values:
+    - Certain: "holds on every path"
+    - Conditional: "holds under a condition the extractor did not decide"
+    - Unknown: "computed; the extractor could not tell"
+
+- CreatedBy:
+    doc: How an Instance is made.
+    values:
+    - Factory: "through a factory (`type_id::create`)"
+    - New: "with `new`"
+
+- EndpointRole:
+    doc: What an endpoint is to its component.
+    values:
+    - Port: "requires an implementation"
+    - Export: "forwards one"
+    - Imp: "implements one"
+    - Socket: "both"
+
+- ConnectionKind:
+    doc: How a Connection is made.
+    values:
+    - Connect: "a `connect` call"
+    - Handle: "a handle assignment"
+    - Implicit: "made by the methodology (a built-in clock)"
+
+- BindingVia:
+    doc: How an endpoint reaches its RTL interface instance.
+    values:
+    - Store: "through a keyed store (`uvm_config_db`)"
+    - Bridge: "through a bridge object"
+
+- HavocKind:
+    doc: Why the extractor stopped knowing.
+    values:
+    - Dpi: "a DPI call"
+    - File: "file input"
+    - Unmodelled: "code the extractor does not model"
+    - Budget: "the step budget ran out"
+    - Computed: "a value computed at run time"
+
+classes:
+- FacetNode:
+    doc: |
+        The root of every facet.
+
+        Attributes:
+            at: the model node the facet was found on
+            key: a stable key, unique in its FacetSet (MR-9)
+            certainty: how sure the extractor is
+    data:
+    - at:
+        type: P<sem::SemNode>
+        visit: false
+        is_ctor: false
+    - key:
+        type: string
+        is_ctor: false
+    - certainty:
+        type: Certainty
+        is_ctor: false
+
+- Havoc:
+    super: FacetNode
+    doc: |
+        A point past which the extractor knows nothing for certain.
+
+        Attributes:
+            kind: why
+    data:
+    - kind:
+        type: HavocKind
+        is_ctor: false
+
+- EndpointDecl:
+    super: FacetNode
+    doc: |
+        A member of a component type that other components connect to.
+
+        Attributes:
+            member: the member's declaration
+            role: port, export, imp or socket
+            ifType: the interface type the endpoint carries
+            link: the module's name for the kind of link (`analysis`, `put`)
+    data:
+    - member:
+        type: P<sem::Decl>
+        visit: false
+        is_ctor: false
+    - role:
+        type: EndpointRole
+        is_ctor: false
+    - ifType:
+        type: P<sem::TypeRef>
+        visit: false
+        is_ctor: false
+    - link:
+        type: string
+        is_ctor: false
+
+- ComponentType:
+    super: FacetNode
+    doc: |
+        A class whose objects are components of the tree.
+
+        Attributes:
+            cls: the class
+            roles: the module's words for it (`driver`, `agent`; `runnable`)
+            endpoints: its endpoints
+    data:
+    - cls:
+        type: P<sem::Class>
+        visit: false
+        is_ctor: false
+    - roles:
+        type: list<string>
+    - endpoints:
+        type: list<UP<EndpointDecl>>
+
+- Instance:
+    super: FacetNode
+    doc: |
+        A component in the tree.
+
+        Attributes:
+            name: its name; empty when computed
+            path: its path from the root
+            type: its component type
+            requested: the class the code asked for (before overrides)
+            parent: the instance that made it
+            children: the instances it makes
+            multiplicity: how many; -1 when computed
+            createdBy: factory or new
+            site: the expression that makes it
+    data:
+    - name:
+        type: string
+        is_ctor: false
+    - path:
+        type: string
+        is_ctor: false
+    - type:
+        type: P<ComponentType>
+        visit: false
+        is_ctor: false
+    - requested:
+        type: P<sem::Class>
+        visit: false
+        is_ctor: false
+    - parent:
+        type: P<Instance>
+        visit: false
+        is_ctor: false
+    - children:
+        type: list<P<Instance>>
+        visit: false
+    - multiplicity:
+        type: int32_t
+        init: 1
+        is_ctor: false
+    - createdBy:
+        type: CreatedBy
+        is_ctor: false
+    - site:
+        type: P<sem::Expr>
+        visit: false
+        is_ctor: false
+
+- Connection:
+    super: FacetNode
+    doc: |
+        A link between two endpoints.
+
+        Attributes:
+            source: the source endpoint's path, relative to owner
+            target: the target endpoint's path, relative to owner
+            owner: the component type whose code connects them
+            kind: connect, handle or implicit
+            site: the call that connects them
+    data:
+    - source:
+        type: string
+        is_ctor: false
+    - target:
+        type: string
+        is_ctor: false
+    - owner:
+        type: P<ComponentType>
+        visit: false
+        is_ctor: false
+    - kind:
+        type: ConnectionKind
+        is_ctor: false
+    - site:
+        type: P<sem::Call>
+        visit: false
+        is_ctor: false
+
+- Binding:
+    super: FacetNode
+    doc: |
+        An endpoint bound to an RTL interface instance.
+
+        Attributes:
+            endpoint: the instance path and member (or the store's key)
+            rtl: the interface instance's declaration
+            via: store or bridge
+            site: where the binding is made
+    data:
+    - endpoint:
+        type: string
+        is_ctor: false
+    - rtl:
+        type: P<sem::Decl>
+        visit: false
+        is_ctor: false
+    - via:
+        type: BindingVia
+        is_ctor: false
+    - site:
+        type: P<sem::SemNode>
+        visit: false
+        is_ctor: false
+
+- Root:
+    super: FacetNode
+    doc: |
+        A root of the component tree: a test, or a root the methodology builds.
+
+        Attributes:
+            name: its name
+            top: the class or module it starts from
+            runConfig: the run configuration it needs (`+UVM_TESTNAME=...`)
+            complete: false when Havoc cut the tree short
+            havoc: where the extractor stopped knowing
+            instances: the tree's instances
+    data:
+    - name:
+        type: string
+        is_ctor: false
+    - top:
+        type: P<sem::Decl>
+        visit: false
+        is_ctor: false
+    - runConfig:
+        type: string
+        is_ctor: false
+    - complete:
+        type: bool
+        init: true
+        is_ctor: false
+    - havoc:
+        type: list<UP<Havoc>>
+    - instances:
+        type: list<UP<Instance>>
+
+- FacetSet:
+    super: FacetNode
+    doc: |
+        What one methodology module found in a design.
+
+        Attributes:
+            methodology: the module's name (`uvm`, `fw`)
+            level: 1 (per type) or 2 (per root, interpreted)
+            roots: the roots
+            types: the component types
+            connections: the connections, per type
+            bindings: the bindings
+    data:
+    - methodology:
+        type: string
+        is_ctor: false
+    - level:
+        type: int32_t
+        init: 1
+        is_ctor: false
+    - roots:
+        type: list<UP<Root>>
+    - types:
+        type: list<UP<ComponentType>>
+    - connections:
+        type: list<UP<Connection>>
+    - bindings:
+        type: list<UP<Binding>>

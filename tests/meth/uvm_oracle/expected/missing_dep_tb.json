@@ -1,0 +1,127 @@
+[
+ {
+  "component_count": 3,
+  "r": "uvm.root",
+  "root": {
+   "name": "reg_test",
+   "target": "missing_dep_pkg::reg_test"
+  },
+  "root_candidates": [
+   "reg_test"
+  ],
+  "root_origin": "run_test"
+ },
+ {
+  "base": {
+   "name": "uvm_agent",
+   "target": "mini_uvm_pkg::uvm_agent"
+  },
+  "chain": [
+   "good_agent",
+   "uvm_agent",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "agent",
+  "type": {
+   "name": "good_agent",
+   "target": "missing_dep_pkg::good_agent"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_env",
+   "target": "mini_uvm_pkg::uvm_env"
+  },
+  "chain": [
+   "reg_env",
+   "uvm_env",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "env",
+  "type": {
+   "name": "reg_env",
+   "target": "missing_dep_pkg::reg_env"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_test",
+   "target": "mini_uvm_pkg::uvm_test"
+  },
+  "chain": [
+   "reg_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "test",
+  "type": {
+   "name": "reg_test",
+   "target": "missing_dep_pkg::reg_test"
+  }
+ },
+ {
+  "handle": "agt",
+  "inst_name": "agt",
+  "owner": {
+   "name": "reg_env",
+   "target": "missing_dep_pkg::reg_env"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "good_agent",
+   "target": "missing_dep_pkg::good_agent"
+  }
+ },
+ {
+  "created_by": "",
+  "handle": "ral",
+  "owner": {
+   "name": "reg_env",
+   "target": "missing_dep_pkg::reg_env"
+  },
+  "r": "uvm.child",
+  "state": "unresolved",
+  "type": {
+   "name": "my_reg_block"
+  }
+ },
+ {
+  "handle": "env",
+  "inst_name": "env",
+  "owner": {
+   "name": "reg_test",
+   "target": "missing_dep_pkg::reg_test"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "reg_env",
+   "target": "missing_dep_pkg::reg_env"
+  }
+ }
+]

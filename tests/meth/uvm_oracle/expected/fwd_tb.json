@@ -1,0 +1,328 @@
+[
+ {
+  "component_count": 5,
+  "r": "uvm.root",
+  "root": {
+   "name": "fwd_test",
+   "target": "fwd_tb_pkg::fwd_test"
+  },
+  "root_candidates": [
+   "fwd_test"
+  ],
+  "root_origin": "run_test"
+ },
+ {
+  "base": {
+   "name": "uvm_agent",
+   "target": "mini_uvm_pkg::uvm_agent"
+  },
+  "chain": [
+   "fwd_agent",
+   "uvm_agent",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "connect_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "fwd_agent",
+    "link": "analysis",
+    "name": "ap",
+    "type": {
+     "name": "uvm_analysis_port#(fwd_item)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "agent",
+  "type": {
+   "name": "fwd_agent",
+   "target": "fwd_tb_pkg::fwd_agent"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_env",
+   "target": "mini_uvm_pkg::uvm_env"
+  },
+  "chain": [
+   "fwd_env",
+   "uvm_env",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "connect_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "fwd_env",
+    "link": "analysis",
+    "name": "exp_export",
+    "role": "export",
+    "type": {
+     "name": "uvm_analysis_export#(fwd_item)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "env",
+  "type": {
+   "name": "fwd_env",
+   "target": "fwd_tb_pkg::fwd_env"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_monitor",
+   "target": "mini_uvm_pkg::uvm_monitor"
+  },
+  "chain": [
+   "fwd_monitor",
+   "uvm_monitor",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "fwd_monitor",
+    "link": "analysis",
+    "name": "ap",
+    "type": {
+     "name": "uvm_analysis_port#(fwd_item)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "monitor",
+  "type": {
+   "name": "fwd_monitor",
+   "target": "fwd_tb_pkg::fwd_monitor"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_scoreboard",
+   "target": "mini_uvm_pkg::uvm_scoreboard"
+  },
+  "chain": [
+   "fwd_scoreboard",
+   "uvm_scoreboard",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {},
+   "write": {}
+  },
+  "ports": [
+   {
+    "declared_by": "fwd_scoreboard",
+    "link": "analysis",
+    "name": "act_imp",
+    "role": "imp",
+    "type": {
+     "name": "uvm_analysis_imp#(fwd_item,fwd_scoreboard)"
+    }
+   },
+   {
+    "declared_by": "fwd_scoreboard",
+    "link": "analysis",
+    "name": "exp_imp",
+    "role": "imp",
+    "type": {
+     "name": "uvm_analysis_imp#(fwd_item,fwd_scoreboard)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "analysis",
+  "type": {
+   "name": "fwd_scoreboard",
+   "target": "fwd_tb_pkg::fwd_scoreboard"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_test",
+   "target": "mini_uvm_pkg::uvm_test"
+  },
+  "chain": [
+   "fwd_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "test",
+  "type": {
+   "name": "fwd_test",
+   "target": "fwd_tb_pkg::fwd_test"
+  }
+ },
+ {
+  "handle": "mon",
+  "inst_name": "mon",
+  "owner": {
+   "name": "fwd_agent",
+   "target": "fwd_tb_pkg::fwd_agent"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "fwd_monitor",
+   "target": "fwd_tb_pkg::fwd_monitor"
+  }
+ },
+ {
+  "handle": "agt",
+  "inst_name": "agt",
+  "owner": {
+   "name": "fwd_env",
+   "target": "fwd_tb_pkg::fwd_env"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "fwd_agent",
+   "target": "fwd_tb_pkg::fwd_agent"
+  }
+ },
+ {
+  "handle": "sb",
+  "inst_name": "sb",
+  "owner": {
+   "name": "fwd_env",
+   "target": "fwd_tb_pkg::fwd_env"
+  },
+  "r": "uvm.child",
+  "step": 1,
+  "type": {
+   "name": "fwd_scoreboard",
+   "target": "fwd_tb_pkg::fwd_scoreboard"
+  }
+ },
+ {
+  "handle": "env",
+  "inst_name": "env",
+  "owner": {
+   "name": "fwd_test",
+   "target": "fwd_tb_pkg::fwd_test"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "fwd_env",
+   "target": "fwd_tb_pkg::fwd_env"
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "fwd_agent",
+   "target": "fwd_tb_pkg::fwd_agent"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "mon"
+   ],
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(fwd_item)"
+   }
+  },
+  "step": 0,
+  "target": {
+   "link": "analysis",
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(fwd_item)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "fwd_env",
+   "target": "fwd_tb_pkg::fwd_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "agt"
+   ],
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(fwd_item)"
+   }
+  },
+  "step": 0,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "sb"
+   ],
+   "port": "act_imp",
+   "type": {
+    "name": "uvm_analysis_imp#(fwd_item,fwd_scoreboard)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "fwd_env",
+   "target": "fwd_tb_pkg::fwd_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "port": "exp_export",
+   "type": {
+    "name": "uvm_analysis_export#(fwd_item)"
+   }
+  },
+  "step": 1,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "sb"
+   ],
+   "port": "exp_imp",
+   "type": {
+    "name": "uvm_analysis_imp#(fwd_item,fwd_scoreboard)"
+   }
+  }
+ }
+]

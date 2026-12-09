@@ -1,0 +1,129 @@
+[
+ {
+  "component_count": 2,
+  "r": "uvm.root",
+  "root": {
+   "name": "td_test",
+   "target": "bridge_typedef_pkg::td_test"
+  },
+  "root_candidates": [
+   "td_test"
+  ],
+  "root_origin": "run_test"
+ },
+ {
+  "base": {
+   "name": "uvm_agent",
+   "target": "mini_uvm_pkg::uvm_agent"
+  },
+  "chain": [
+   "td_agent",
+   "uvm_agent",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "agent",
+  "type": {
+   "name": "td_agent",
+   "target": "bridge_typedef_pkg::td_agent"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_test",
+   "target": "mini_uvm_pkg::uvm_test"
+  },
+  "chain": [
+   "td_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "test",
+  "type": {
+   "name": "td_test",
+   "target": "bridge_typedef_pkg::td_test"
+  }
+ },
+ {
+  "handle": "agt",
+  "inst_name": "agt",
+  "owner": {
+   "name": "td_test",
+   "target": "bridge_typedef_pkg::td_test"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "td_agent",
+   "target": "bridge_typedef_pkg::td_agent"
+  }
+ },
+ {
+  "action": "get",
+  "cntxt": "this",
+  "field": "vif",
+  "id": "c1",
+  "method": "build_phase",
+  "owner": {
+   "name": "td_agent"
+  },
+  "r": "uvm.config",
+  "scope": "",
+  "type": "td_vif_t",
+  "value": "vif",
+  "virtual_interface": true
+ },
+ {
+  "action": "set",
+  "cntxt": "null",
+  "field": "vif",
+  "id": "c2",
+  "owner": {
+   "name": "td_top"
+  },
+  "r": "uvm.config",
+  "scope": "*",
+  "type": "td_vif_t",
+  "value": "u_if",
+  "value_path": "td_top.u_if",
+  "virtual_interface": true
+ },
+ {
+  "consumers": [
+   "c1"
+  ],
+  "drivers": [
+   {
+    "path": "td_top.u_dut",
+    "port": "bus",
+    "type": {
+     "name": "td_dut"
+    }
+   }
+  ],
+  "field": "vif",
+  "instance_path": "td_top.u_if",
+  "interface_type": {
+   "name": "td_vif_t"
+  },
+  "r": "uvm.binding",
+  "set": "c2"
+ }
+]

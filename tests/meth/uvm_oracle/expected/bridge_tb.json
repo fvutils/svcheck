@@ -1,0 +1,325 @@
+[
+ {
+  "component_count": 4,
+  "r": "uvm.root",
+  "root": {
+   "name": "bridge_test",
+   "target": "bridge_tb_pkg::bridge_test"
+  },
+  "root_candidates": [
+   "bridge_test"
+  ],
+  "root_origin": "run_test"
+ },
+ {
+  "base": {
+   "name": "uvm_agent",
+   "target": "mini_uvm_pkg::uvm_agent"
+  },
+  "chain": [
+   "bridge_agent",
+   "uvm_agent",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "agent",
+  "type": {
+   "name": "bridge_agent",
+   "target": "bridge_tb_pkg::bridge_agent"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_driver",
+   "target": "mini_uvm_pkg::uvm_driver"
+  },
+  "chain": [
+   "bridge_driver",
+   "uvm_driver",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "uvm_driver",
+    "link": "seq_item",
+    "name": "seq_item_port",
+    "type": {
+     "name": "uvm_seq_item_pull_port#(uvm_object)"
+    }
+   },
+   {
+    "declared_by": "uvm_driver",
+    "link": "analysis",
+    "name": "rsp_port",
+    "type": {
+     "name": "uvm_analysis_port#(uvm_object)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "driver",
+  "type": {
+   "name": "bridge_driver",
+   "target": "bridge_tb_pkg::bridge_driver"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_env",
+   "target": "mini_uvm_pkg::uvm_env"
+  },
+  "chain": [
+   "bridge_env",
+   "uvm_env",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "env",
+  "type": {
+   "name": "bridge_env",
+   "target": "bridge_tb_pkg::bridge_env"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_test",
+   "target": "mini_uvm_pkg::uvm_test"
+  },
+  "chain": [
+   "bridge_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "test",
+  "type": {
+   "name": "bridge_test",
+   "target": "bridge_tb_pkg::bridge_test"
+  }
+ },
+ {
+  "handle": "drv",
+  "inst_name": "drv",
+  "owner": {
+   "name": "bridge_agent",
+   "target": "bridge_tb_pkg::bridge_agent"
+  },
+  "r": "uvm.child",
+  "step": 4,
+  "type": {
+   "name": "bridge_driver",
+   "target": "bridge_tb_pkg::bridge_driver"
+  }
+ },
+ {
+  "handle": "agt",
+  "inst_name": "agt",
+  "owner": {
+   "name": "bridge_env",
+   "target": "bridge_tb_pkg::bridge_env"
+  },
+  "r": "uvm.child",
+  "step": 1,
+  "type": {
+   "name": "bridge_agent",
+   "target": "bridge_tb_pkg::bridge_agent"
+  }
+ },
+ {
+  "handle": "env",
+  "inst_name": "env",
+  "owner": {
+   "name": "bridge_test",
+   "target": "bridge_tb_pkg::bridge_test"
+  },
+  "r": "uvm.child",
+  "step": 2,
+  "type": {
+   "name": "bridge_env",
+   "target": "bridge_tb_pkg::bridge_env"
+  }
+ },
+ {
+  "action": "get",
+  "cntxt": "this",
+  "field": "vif",
+  "id": "c1",
+  "method": "build_phase",
+  "owner": {
+   "name": "bridge_agent"
+  },
+  "r": "uvm.config",
+  "scope": "",
+  "type": "bridge_if",
+  "value": "vif",
+  "virtual_interface": true
+ },
+ {
+  "action": "set",
+  "cntxt": "this",
+  "field": "vif_alias",
+  "id": "c2",
+  "method": "build_phase",
+  "owner": {
+   "name": "bridge_agent"
+  },
+  "r": "uvm.config",
+  "scope": "drv",
+  "type": "bridge_if",
+  "value": "vif",
+  "virtual_interface": true
+ },
+ {
+  "action": "get",
+  "cntxt": "this",
+  "field": "vif",
+  "id": "c3",
+  "method": "build_phase",
+  "owner": {
+   "name": "bridge_test"
+  },
+  "r": "uvm.config",
+  "scope": "",
+  "type": "bridge_if",
+  "value": "vif",
+  "virtual_interface": true
+ },
+ {
+  "action": "set",
+  "cntxt": "null",
+  "field": "vif",
+  "id": "c4",
+  "owner": {
+   "name": "bridge_tb_top"
+  },
+  "r": "uvm.config",
+  "scope": "*",
+  "type": "bridge_if",
+  "value": "u_bus",
+  "value_path": "bridge_tb_top.u_bus",
+  "virtual_interface": true
+ },
+ {
+  "action": "set",
+  "cntxt": "null",
+  "field": "clk_vif",
+  "id": "c5",
+  "owner": {
+   "name": "bridge_tb_top"
+  },
+  "r": "uvm.config",
+  "scope": "*",
+  "type": "bridge_clk_if",
+  "value": "u_clk",
+  "value_path": "bridge_tb_top.u_clk",
+  "virtual_interface": true
+ },
+ {
+  "action": "set",
+  "cntxt": "null",
+  "field": "spare_vif",
+  "id": "c6",
+  "owner": {
+   "name": "bridge_tb_top"
+  },
+  "r": "uvm.config",
+  "scope": "*",
+  "type": "bridge_if",
+  "value": "u_spare",
+  "value_path": "bridge_tb_top.u_spare",
+  "virtual_interface": true
+ },
+ {
+  "field": "vif_alias",
+  "interface_type": {
+   "name": "bridge_if"
+  },
+  "r": "uvm.binding",
+  "set": "c2"
+ },
+ {
+  "consumers": [
+   "c1",
+   "c3"
+  ],
+  "drivers": [
+   {
+    "path": "bridge_tb_top.u_dut",
+    "port": "bus",
+    "type": {
+     "name": "bridge_dut"
+    }
+   },
+   {
+    "path": "bridge_tb_top.u_probe",
+    "port": "bus",
+    "type": {
+     "name": "bridge_probe"
+    }
+   }
+  ],
+  "field": "vif",
+  "instance_path": "bridge_tb_top.u_bus",
+  "interface_type": {
+   "name": "bridge_if"
+  },
+  "r": "uvm.binding",
+  "set": "c4"
+ },
+ {
+  "drivers": [
+   {
+    "path": "bridge_tb_top.u_ck",
+    "port": "ck",
+    "type": {
+     "name": "bridge_clkgen"
+    }
+   }
+  ],
+  "field": "clk_vif",
+  "instance_path": "bridge_tb_top.u_clk",
+  "interface_type": {
+   "name": "bridge_clk_if"
+  },
+  "r": "uvm.binding",
+  "set": "c5"
+ },
+ {
+  "field": "spare_vif",
+  "instance_path": "bridge_tb_top.u_spare",
+  "interface_type": {
+   "name": "bridge_if"
+  },
+  "r": "uvm.binding",
+  "set": "c6"
+ }
+]

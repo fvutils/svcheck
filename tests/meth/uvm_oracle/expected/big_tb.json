@@ -1,0 +1,1162 @@
+[
+ {
+  "component_count": 12,
+  "r": "uvm.root",
+  "root": {
+   "name": "big_test",
+   "target": "big_tb_pkg::big_test"
+  },
+  "root_candidates": [
+   "big_test"
+  ],
+  "root_origin": "run_test"
+ },
+ {
+  "base": {
+   "name": "uvm_agent",
+   "target": "mini_uvm_pkg::uvm_agent"
+  },
+  "chain": [
+   "b_agent",
+   "uvm_agent",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "connect_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "b_agent",
+    "link": "analysis",
+    "name": "ap",
+    "type": {
+     "name": "uvm_analysis_port#(itm)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "agent",
+  "type": {
+   "name": "b_agent",
+   "target": "big_tb_pkg::b_agent"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_subscriber",
+   "target": "mini_uvm_pkg::uvm_subscriber"
+  },
+  "chain": [
+   "b_cov",
+   "uvm_subscriber",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {},
+   "write": {
+    "virtual": true
+   }
+  },
+  "ports": [
+   {
+    "declared_by": "b_cov",
+    "link": "analysis",
+    "name": "aimp",
+    "role": "imp",
+    "type": {
+     "name": "uvm_analysis_imp#(itm,b_cov)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "analysis",
+  "type": {
+   "name": "b_cov",
+   "target": "big_tb_pkg::b_cov"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_driver",
+   "target": "mini_uvm_pkg::uvm_driver"
+  },
+  "chain": [
+   "b_drv",
+   "uvm_driver",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "uvm_driver",
+    "link": "seq_item",
+    "name": "seq_item_port",
+    "type": {
+     "name": "uvm_seq_item_pull_port#(uvm_object)"
+    }
+   },
+   {
+    "declared_by": "uvm_driver",
+    "link": "analysis",
+    "name": "rsp_port",
+    "type": {
+     "name": "uvm_analysis_port#(uvm_object)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "driver",
+  "type": {
+   "name": "b_drv",
+   "target": "big_tb_pkg::b_drv"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_monitor",
+   "target": "mini_uvm_pkg::uvm_monitor"
+  },
+  "chain": [
+   "b_mon",
+   "uvm_monitor",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "b_mon",
+    "link": "analysis",
+    "name": "ap",
+    "type": {
+     "name": "uvm_analysis_port#(itm)"
+    }
+   },
+   {
+    "declared_by": "b_mon",
+    "link": "analysis",
+    "name": "req_ap",
+    "type": {
+     "name": "uvm_analysis_port#(itm)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "monitor",
+  "type": {
+   "name": "b_mon",
+   "target": "big_tb_pkg::b_mon"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_component",
+   "target": "mini_uvm_pkg::uvm_component"
+  },
+  "chain": [
+   "b_pred",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "b_pred",
+    "link": "analysis",
+    "name": "in_a",
+    "role": "imp",
+    "type": {
+     "name": "uvm_analysis_imp#(itm,b_pred)"
+    }
+   },
+   {
+    "declared_by": "b_pred",
+    "link": "analysis",
+    "name": "in_b",
+    "role": "imp",
+    "type": {
+     "name": "uvm_analysis_imp#(itm,b_pred)"
+    }
+   },
+   {
+    "declared_by": "b_pred",
+    "link": "analysis",
+    "name": "exp_ap",
+    "type": {
+     "name": "uvm_analysis_port#(itm)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "type": {
+   "name": "b_pred",
+   "target": "big_tb_pkg::b_pred"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_scoreboard",
+   "target": "mini_uvm_pkg::uvm_scoreboard"
+  },
+  "chain": [
+   "b_sb",
+   "uvm_scoreboard",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "b_sb",
+    "link": "analysis",
+    "name": "exp_export",
+    "role": "export",
+    "type": {
+     "name": "uvm_analysis_export#(itm)"
+    }
+   },
+   {
+    "declared_by": "b_sb",
+    "link": "analysis",
+    "name": "act_export",
+    "role": "export",
+    "type": {
+     "name": "uvm_analysis_export#(itm)"
+    }
+   },
+   {
+    "declared_by": "b_sb",
+    "link": "analysis",
+    "name": "irq_imp",
+    "role": "imp",
+    "type": {
+     "name": "uvm_analysis_imp#(itm,b_sb)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "analysis",
+  "type": {
+   "name": "b_sb",
+   "target": "big_tb_pkg::b_sb"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_sequencer",
+   "target": "mini_uvm_pkg::uvm_sequencer"
+  },
+  "chain": [
+   "b_seqr",
+   "uvm_sequencer",
+   "uvm_sequencer_base",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "uvm_sequencer",
+    "link": "seq_item",
+    "name": "seq_item_export",
+    "role": "export",
+    "type": {
+     "name": "uvm_seq_item_pull_export#(mini_uvm_pkg::uvm_sequencer::REQ)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "sequencer",
+  "type": {
+   "name": "b_seqr",
+   "target": "big_tb_pkg::b_seqr"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_sequencer_base",
+   "target": "mini_uvm_pkg::uvm_sequencer_base"
+  },
+  "chain": [
+   "b_vseqr",
+   "uvm_sequencer_base",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "sequencer",
+  "type": {
+   "name": "b_vseqr",
+   "target": "big_tb_pkg::b_vseqr"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_env",
+   "target": "mini_uvm_pkg::uvm_env"
+  },
+  "chain": [
+   "big_env",
+   "uvm_env",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "connect_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "env",
+  "type": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_test",
+   "target": "mini_uvm_pkg::uvm_test"
+  },
+  "chain": [
+   "big_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "test",
+  "type": {
+   "name": "big_test",
+   "target": "big_tb_pkg::big_test"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_agent",
+   "target": "mini_uvm_pkg::uvm_agent"
+  },
+  "chain": [
+   "p_agent",
+   "uvm_agent",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "agent",
+  "type": {
+   "name": "p_agent",
+   "target": "big_tb_pkg::p_agent"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_env",
+   "target": "mini_uvm_pkg::uvm_env"
+  },
+  "chain": [
+   "sub_env",
+   "uvm_env",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "connect_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "sub_env",
+    "link": "analysis",
+    "name": "ext_export",
+    "role": "export",
+    "type": {
+     "name": "uvm_analysis_export#(itm)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "env",
+  "type": {
+   "name": "sub_env",
+   "target": "big_tb_pkg::sub_env"
+  }
+ },
+ {
+  "handle": "mon",
+  "inst_name": "mon",
+  "owner": {
+   "name": "b_agent",
+   "target": "big_tb_pkg::b_agent"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "b_mon",
+   "target": "big_tb_pkg::b_mon"
+  }
+ },
+ {
+  "handle": "drv",
+  "inst_name": "drv",
+  "owner": {
+   "name": "b_agent",
+   "target": "big_tb_pkg::b_agent"
+  },
+  "r": "uvm.child",
+  "step": 1,
+  "type": {
+   "name": "b_drv",
+   "target": "big_tb_pkg::b_drv"
+  }
+ },
+ {
+  "handle": "seqr",
+  "inst_name": "seqr",
+  "owner": {
+   "name": "b_agent",
+   "target": "big_tb_pkg::b_agent"
+  },
+  "r": "uvm.child",
+  "step": 2,
+  "type": {
+   "name": "b_seqr",
+   "target": "big_tb_pkg::b_seqr"
+  }
+ },
+ {
+  "handle": "m_agt",
+  "inst_name": "m_agt",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "b_agent",
+   "target": "big_tb_pkg::b_agent"
+  }
+ },
+ {
+  "handle": "s_agt",
+  "inst_name": "s_agt",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.child",
+  "step": 1,
+  "type": {
+   "name": "b_agent",
+   "target": "big_tb_pkg::b_agent"
+  }
+ },
+ {
+  "handle": "c_agt",
+  "inst_name": "c_agt",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.child",
+  "step": 2,
+  "type": {
+   "name": "b_agent",
+   "target": "big_tb_pkg::b_agent"
+  }
+ },
+ {
+  "handle": "irq_agt",
+  "inst_name": "irq_agt",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.child",
+  "step": 3,
+  "type": {
+   "name": "p_agent",
+   "target": "big_tb_pkg::p_agent"
+  }
+ },
+ {
+  "handle": "pred",
+  "inst_name": "pred",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.child",
+  "step": 4,
+  "type": {
+   "name": "b_pred",
+   "target": "big_tb_pkg::b_pred"
+  }
+ },
+ {
+  "handle": "sb",
+  "inst_name": "sb",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.child",
+  "step": 5,
+  "type": {
+   "name": "b_sb",
+   "target": "big_tb_pkg::b_sb"
+  }
+ },
+ {
+  "handle": "cov",
+  "inst_name": "cov",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.child",
+  "step": 6,
+  "type": {
+   "name": "b_cov",
+   "target": "big_tb_pkg::b_cov"
+  }
+ },
+ {
+  "handle": "cov2",
+  "inst_name": "cov2",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.child",
+  "step": 7,
+  "type": {
+   "name": "b_cov",
+   "target": "big_tb_pkg::b_cov"
+  }
+ },
+ {
+  "handle": "vseqr",
+  "inst_name": "vseqr",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.child",
+  "step": 8,
+  "type": {
+   "name": "b_vseqr",
+   "target": "big_tb_pkg::b_vseqr"
+  }
+ },
+ {
+  "handle": "sub",
+  "inst_name": "sub",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.child",
+  "step": 9,
+  "type": {
+   "name": "sub_env",
+   "target": "big_tb_pkg::sub_env"
+  }
+ },
+ {
+  "created_by": "new",
+  "handle": "fifo",
+  "inst_name": "fifo",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.child",
+  "state": "opaque",
+  "step": 10,
+  "type": {
+   "name": "uvm_tlm_analysis_fifo#(itm)",
+   "target": "mini_uvm_pkg::uvm_tlm_analysis_fifo"
+  }
+ },
+ {
+  "handle": "env",
+  "inst_name": "env",
+  "owner": {
+   "name": "big_test",
+   "target": "big_tb_pkg::big_test"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  }
+ },
+ {
+  "handle": "mon",
+  "inst_name": "mon",
+  "owner": {
+   "name": "p_agent",
+   "target": "big_tb_pkg::p_agent"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "b_mon",
+   "target": "big_tb_pkg::b_mon"
+  }
+ },
+ {
+  "handle": "agt",
+  "inst_name": "agt",
+  "owner": {
+   "name": "sub_env",
+   "target": "big_tb_pkg::sub_env"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "b_agent",
+   "target": "big_tb_pkg::b_agent"
+  }
+ },
+ {
+  "handle": "sb",
+  "inst_name": "sb",
+  "owner": {
+   "name": "sub_env",
+   "target": "big_tb_pkg::sub_env"
+  },
+  "r": "uvm.child",
+  "step": 1,
+  "type": {
+   "name": "b_sb",
+   "target": "big_tb_pkg::b_sb"
+  }
+ },
+ {
+  "kind": "seq_item",
+  "owner": {
+   "name": "b_agent",
+   "target": "big_tb_pkg::b_agent"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "seq_item",
+   "path": [
+    "drv"
+   ],
+   "port": "seq_item_port",
+   "type": {
+    "name": "uvm_seq_item_pull_port#(uvm_object)"
+   }
+  },
+  "step": 0,
+  "target": {
+   "link": "seq_item",
+   "path": [
+    "seqr"
+   ],
+   "port": "seq_item_export",
+   "type": {
+    "name": "uvm_seq_item_pull_export#(mini_uvm_pkg::uvm_sequencer::REQ)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "b_agent",
+   "target": "big_tb_pkg::b_agent"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "mon"
+   ],
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  },
+  "step": 1,
+  "target": {
+   "link": "analysis",
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "m_agt"
+   ],
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  },
+  "step": 0,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "pred"
+   ],
+   "port": "in_a",
+   "type": {
+    "name": "uvm_analysis_imp#(itm,b_pred)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "c_agt",
+    "mon"
+   ],
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  },
+  "step": 1,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "pred"
+   ],
+   "port": "in_b",
+   "type": {
+    "name": "uvm_analysis_imp#(itm,b_pred)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "pred"
+   ],
+   "port": "exp_ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  },
+  "step": 2,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "sb"
+   ],
+   "port": "exp_export",
+   "type": {
+    "name": "uvm_analysis_export#(itm)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "s_agt",
+    "mon"
+   ],
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  },
+  "step": 3,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "sb"
+   ],
+   "port": "act_export",
+   "type": {
+    "name": "uvm_analysis_export#(itm)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "s_agt",
+    "mon"
+   ],
+   "port": "req_ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  },
+  "step": 4,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "fifo"
+   ],
+   "port": "analysis_export",
+   "type": {
+    "name": "uvm_analysis_export#(itm)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "irq_agt",
+    "mon"
+   ],
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  },
+  "step": 5,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "sb"
+   ],
+   "port": "irq_imp",
+   "type": {
+    "name": "uvm_analysis_imp#(itm,b_sb)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "m_agt",
+    "mon"
+   ],
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  },
+  "step": 6,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "cov"
+   ],
+   "port": "aimp",
+   "type": {
+    "name": "uvm_analysis_imp#(itm,b_cov)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "s_agt",
+    "mon"
+   ],
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  },
+  "step": 7,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "cov2"
+   ],
+   "port": "aimp",
+   "type": {
+    "name": "uvm_analysis_imp#(itm,b_cov)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "c_agt",
+    "mon"
+   ],
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  },
+  "step": 8,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "sub"
+   ],
+   "port": "ext_export",
+   "type": {
+    "name": "uvm_analysis_export#(itm)"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "m_agt",
+    "mon"
+   ],
+   "port": "req_ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  },
+  "step": 9,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "sub",
+    "sb"
+   ],
+   "port": "exp_export",
+   "type": {
+    "name": "uvm_analysis_export#(itm)"
+   }
+  }
+ },
+ {
+  "kind": "handle",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "component": true,
+   "path": [
+    "vseqr",
+    "m_seqr"
+   ],
+   "type": {
+    "name": "b_seqr"
+   }
+  },
+  "target": {
+   "component": true,
+   "path": [
+    "m_agt",
+    "seqr"
+   ],
+   "type": {
+    "name": "b_seqr"
+   }
+  }
+ },
+ {
+  "kind": "handle",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "component": true,
+   "path": [
+    "vseqr",
+    "s_seqr"
+   ],
+   "type": {
+    "name": "b_seqr"
+   }
+  },
+  "target": {
+   "component": true,
+   "path": [
+    "s_agt",
+    "seqr"
+   ],
+   "type": {
+    "name": "b_seqr"
+   }
+  }
+ },
+ {
+  "kind": "handle",
+  "owner": {
+   "name": "big_env",
+   "target": "big_tb_pkg::big_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "component": true,
+   "path": [
+    "vseqr",
+    "c_seqr"
+   ],
+   "type": {
+    "name": "b_seqr"
+   }
+  },
+  "target": {
+   "component": true,
+   "path": [
+    "c_agt",
+    "seqr"
+   ],
+   "type": {
+    "name": "b_seqr"
+   }
+  }
+ },
+ {
+  "kind": "analysis",
+  "owner": {
+   "name": "sub_env",
+   "target": "big_tb_pkg::sub_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "link": "analysis",
+   "path": [
+    "agt",
+    "mon"
+   ],
+   "port": "ap",
+   "type": {
+    "name": "uvm_analysis_port#(itm)"
+   }
+  },
+  "step": 0,
+  "target": {
+   "link": "analysis",
+   "path": [
+    "sb"
+   ],
+   "port": "act_export",
+   "type": {
+    "name": "uvm_analysis_export#(itm)"
+   }
+  }
+ }
+]

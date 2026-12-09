@@ -1,0 +1,635 @@
+[
+ {
+  "base": {
+   "name": "uvm_component",
+   "target": "mini_uvm_pkg::uvm_component"
+  },
+  "chain": [
+   "call_agent",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "type": {
+   "name": "call_agent",
+   "target": "seq_call_pkg::call_agent"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_test",
+   "target": "mini_uvm_pkg::uvm_test"
+  },
+  "chain": [
+   "call_base_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "test",
+  "type": {
+   "name": "call_base_test",
+   "target": "seq_call_pkg::call_base_test"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_component",
+   "target": "mini_uvm_pkg::uvm_component"
+  },
+  "chain": [
+   "call_env",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "connect_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "type": {
+   "name": "call_env",
+   "target": "seq_call_pkg::call_env"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_sequencer",
+   "target": "mini_uvm_pkg::uvm_sequencer"
+  },
+  "chain": [
+   "call_sequencer",
+   "uvm_sequencer",
+   "uvm_sequencer_base",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "uvm_sequencer",
+    "link": "seq_item",
+    "name": "seq_item_export",
+    "role": "export",
+    "type": {
+     "name": "uvm_seq_item_pull_export#(mini_uvm_pkg::uvm_sequencer::REQ)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "sequencer",
+  "type": {
+   "name": "call_sequencer",
+   "target": "seq_call_pkg::call_sequencer"
+  }
+ },
+ {
+  "base": {
+   "name": "call_base_test",
+   "target": "seq_call_pkg::call_base_test"
+  },
+  "chain": [
+   "call_test",
+   "call_base_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {
+    "calls": [
+     {
+      "method": "new",
+      "step": 0,
+      "super": true
+     }
+    ]
+   },
+   "setup": {}
+  },
+  "r": "uvm.type",
+  "tier": "test",
+  "type": {
+   "name": "call_test",
+   "target": "seq_call_pkg::call_test"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_sequencer",
+   "target": "mini_uvm_pkg::uvm_sequencer"
+  },
+  "chain": [
+   "call_vsequencer",
+   "uvm_sequencer",
+   "uvm_sequencer_base",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "uvm_sequencer",
+    "link": "seq_item",
+    "name": "seq_item_export",
+    "role": "export",
+    "type": {
+     "name": "uvm_seq_item_pull_export#(mini_uvm_pkg::uvm_sequencer::REQ)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "sequencer",
+  "type": {
+   "name": "call_vsequencer",
+   "target": "seq_call_pkg::call_vsequencer"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_test",
+   "target": "mini_uvm_pkg::uvm_test"
+  },
+  "chain": [
+   "vseq_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "test",
+  "type": {
+   "name": "vseq_test",
+   "target": "seq_call_pkg::vseq_test"
+  }
+ },
+ {
+  "handle": "sqr",
+  "inst_name": "sqr",
+  "owner": {
+   "name": "call_agent",
+   "target": "seq_call_pkg::call_agent"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "call_sequencer",
+   "target": "seq_call_pkg::call_sequencer"
+  }
+ },
+ {
+  "handle": "seqr",
+  "inst_name": "seqr",
+  "owner": {
+   "name": "call_base_test",
+   "target": "seq_call_pkg::call_base_test"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "call_sequencer",
+   "target": "seq_call_pkg::call_sequencer"
+  }
+ },
+ {
+  "handle": "agt",
+  "inst_name": "agt",
+  "owner": {
+   "name": "call_env",
+   "target": "seq_call_pkg::call_env"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "call_agent",
+   "target": "seq_call_pkg::call_agent"
+  }
+ },
+ {
+  "handle": "vseqr",
+  "inst_name": "vseqr",
+  "owner": {
+   "name": "call_env",
+   "target": "seq_call_pkg::call_env"
+  },
+  "r": "uvm.child",
+  "step": 1,
+  "type": {
+   "name": "call_vsequencer",
+   "target": "seq_call_pkg::call_vsequencer"
+  }
+ },
+ {
+  "handle": "env",
+  "inst_name": "env",
+  "owner": {
+   "name": "vseq_test",
+   "target": "seq_call_pkg::vseq_test"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "call_env",
+   "target": "seq_call_pkg::call_env"
+  }
+ },
+ {
+  "kind": "handle",
+  "owner": {
+   "name": "call_env",
+   "target": "seq_call_pkg::call_env"
+  },
+  "r": "uvm.conn",
+  "source": {
+   "component": true,
+   "path": [
+    "vseqr",
+    "agt_sqr"
+   ],
+   "type": {
+    "name": "call_sequencer"
+   }
+  },
+  "target": {
+   "component": true,
+   "path": [
+    "agt",
+    "sqr"
+   ],
+   "type": {
+    "name": "call_sequencer"
+   }
+  }
+ },
+ {
+  "body": [
+   {
+    "created_by": "new",
+    "kind": "item",
+    "label": "it",
+    "macro": "mini_do",
+    "resolved": "created",
+    "type": {
+     "name": "call_item"
+    }
+   }
+  ],
+  "chain": [
+   "step_seq",
+   "uvm_sequence",
+   "uvm_sequence_base",
+   "uvm_sequence_item",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "declared_by": "step_seq",
+  "macros": [
+   "mini_do"
+  ],
+  "overridden": true,
+  "r": "uvm.sequence",
+  "type": {
+   "name": "step_seq"
+  }
+ },
+ {
+  "body": [
+   {
+    "created_by": "new",
+    "kind": "item",
+    "label": "it",
+    "macro": "mini_do",
+    "resolved": "created",
+    "type": {
+     "name": "call_item"
+    }
+   }
+  ],
+  "chain": [
+   "tail_seq",
+   "uvm_sequence",
+   "uvm_sequence_base",
+   "uvm_sequence_item",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "declared_by": "tail_seq",
+  "macros": [
+   "mini_do"
+  ],
+  "overridden": true,
+  "r": "uvm.sequence",
+  "type": {
+   "name": "tail_seq"
+  }
+ },
+ {
+  "body": [
+   {
+    "children": [
+     {
+      "children": [
+       {
+        "created_by": "factory",
+        "kind": "sequence",
+        "label": "s",
+        "resolved": "created",
+        "sequencer": "m_sequencer",
+        "type": {
+         "name": "step_seq"
+        }
+       }
+      ],
+      "kind": "loop",
+      "label": "repeat (2)"
+     }
+    ],
+    "declared_by": "call_seq",
+    "kind": "call",
+    "label": "do_steps()"
+   },
+   {
+    "created_by": "factory",
+    "kind": "sequence",
+    "label": "m_step",
+    "resolved": "created",
+    "sequencer": "m_sequencer",
+    "type": {
+     "name": "step_seq"
+    }
+   }
+  ],
+  "chain": [
+   "call_seq",
+   "uvm_sequence",
+   "uvm_sequence_base",
+   "uvm_sequence_item",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "declared_by": "call_seq",
+  "overridden": true,
+  "r": "uvm.sequence",
+  "type": {
+   "name": "call_seq"
+  }
+ },
+ {
+  "body": [
+   {
+    "kind": "objection",
+    "label": "raise objection"
+   },
+   {
+    "children": [
+     {
+      "created_by": "factory",
+      "kind": "sequence",
+      "label": "s",
+      "resolved": "created",
+      "sequencer": "seqr",
+      "type": {
+       "name": "step_seq"
+      }
+     }
+    ],
+    "declared_by": "call_base_test",
+    "kind": "call",
+    "label": "traffic()"
+   },
+   {
+    "kind": "objection",
+    "label": "drop objection"
+   }
+  ],
+  "chain": [
+   "call_base_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "declared_by": "call_base_test",
+  "method": "run_phase",
+  "overridden": true,
+  "r": "uvm.sequence",
+  "type": {
+   "name": "call_base_test"
+  }
+ },
+ {
+  "body": [
+   {
+    "children": [
+     {
+      "kind": "objection",
+      "label": "raise objection"
+     },
+     {
+      "children": [
+       {
+        "created_by": "factory",
+        "kind": "sequence",
+        "label": "c",
+        "resolved": "created",
+        "sequencer": "seqr",
+        "type": {
+         "name": "call_seq"
+        }
+       }
+      ],
+      "declared_by": "call_test",
+      "kind": "call",
+      "label": "traffic()"
+     },
+     {
+      "kind": "objection",
+      "label": "drop objection"
+     }
+    ],
+    "declared_by": "call_base_test",
+    "kind": "call",
+    "label": "super.run_phase()"
+   },
+   {
+    "children": [
+     {
+      "created_by": "factory",
+      "kind": "sequence",
+      "label": "t",
+      "resolved": "created",
+      "sequencer": "seqr",
+      "type": {
+       "name": "tail_seq"
+      }
+     },
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "declared_by": "call_test",
+          "kind": "call",
+          "label": "drain()"
+         }
+        ],
+        "kind": "branch",
+        "label": "yes"
+       }
+      ],
+      "kind": "decision",
+      "label": "n > 0"
+     }
+    ],
+    "declared_by": "call_test",
+    "kind": "call",
+    "label": "drain()"
+   }
+  ],
+  "chain": [
+   "call_test",
+   "call_base_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "declared_by": "call_test",
+  "method": "run_phase",
+  "other": 1,
+  "overridden": true,
+  "r": "uvm.sequence",
+  "type": {
+   "name": "call_test"
+  }
+ },
+ {
+  "body": [
+   {
+    "created_by": "factory",
+    "kind": "sequence",
+    "label": "s",
+    "resolved": "created",
+    "sequencer": "p_sequencer.agt_sqr",
+    "type": {
+     "name": "step_seq"
+    }
+   },
+   {
+    "created_by": "factory",
+    "kind": "sequence",
+    "label": "c",
+    "resolved": "created",
+    "sequencer": "p_sequencer.agt_sqr",
+    "type": {
+     "name": "call_seq"
+    }
+   }
+  ],
+  "chain": [
+   "call_vseq",
+   "uvm_sequence",
+   "uvm_sequence_base",
+   "uvm_sequence_item",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "declared_by": "call_vseq",
+  "overridden": true,
+  "r": "uvm.sequence",
+  "type": {
+   "name": "call_vseq"
+  }
+ },
+ {
+  "body": [
+   {
+    "kind": "objection",
+    "label": "raise objection"
+   },
+   {
+    "created_by": "factory",
+    "kind": "sequence",
+    "label": "v",
+    "resolved": "created",
+    "sequencer": "env.vseqr",
+    "type": {
+     "name": "call_vseq"
+    }
+   },
+   {
+    "created_by": "factory",
+    "kind": "sequence",
+    "label": "t",
+    "resolved": "created",
+    "sequencer": "this.env.agt.sqr",
+    "type": {
+     "name": "tail_seq"
+    }
+   },
+   {
+    "created_by": "factory",
+    "kind": "sequence",
+    "label": "t",
+    "resolved": "created",
+    "sequencer": "elsewhere",
+    "type": {
+     "name": "tail_seq"
+    }
+   },
+   {
+    "kind": "objection",
+    "label": "drop objection"
+   }
+  ],
+  "chain": [
+   "vseq_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "declared_by": "vseq_test",
+  "method": "run_phase",
+  "overridden": true,
+  "r": "uvm.sequence",
+  "type": {
+   "name": "vseq_test"
+  }
+ }
+]

@@ -1,0 +1,280 @@
+[
+ {
+  "component_count": 5,
+  "r": "uvm.root",
+  "root": {
+   "name": "bb_test",
+   "target": "blackbox_tb_pkg::bb_test"
+  },
+  "root_candidates": [
+   "bb_test"
+  ],
+  "root_origin": "run_test"
+ },
+ {
+  "base": {
+   "name": "uvm_agent",
+   "target": "mini_uvm_pkg::uvm_agent"
+  },
+  "chain": [
+   "acme_vip_agent",
+   "uvm_agent",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "agent",
+  "type": {
+   "name": "acme_vip_agent",
+   "target": "blackbox_tb_pkg::acme_vip_agent"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_driver",
+   "target": "mini_uvm_pkg::uvm_driver"
+  },
+  "chain": [
+   "acme_vip_driver",
+   "uvm_driver",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "uvm_driver",
+    "link": "seq_item",
+    "name": "seq_item_port",
+    "type": {
+     "name": "uvm_seq_item_pull_port#(uvm_object)"
+    }
+   },
+   {
+    "declared_by": "uvm_driver",
+    "link": "analysis",
+    "name": "rsp_port",
+    "type": {
+     "name": "uvm_analysis_port#(uvm_object)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "driver",
+  "type": {
+   "name": "acme_vip_driver",
+   "target": "blackbox_tb_pkg::acme_vip_driver"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_env",
+   "target": "mini_uvm_pkg::uvm_env"
+  },
+  "chain": [
+   "bb_env",
+   "uvm_env",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "env",
+  "type": {
+   "name": "bb_env",
+   "target": "blackbox_tb_pkg::bb_env"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_test",
+   "target": "mini_uvm_pkg::uvm_test"
+  },
+  "chain": [
+   "bb_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "test",
+  "type": {
+   "name": "bb_test",
+   "target": "blackbox_tb_pkg::bb_test"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_reg_block",
+   "target": "mini_uvm_pkg::uvm_reg_block"
+  },
+  "chain": [
+   "my_reg_block",
+   "uvm_reg_block",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "type": {
+   "name": "my_reg_block",
+   "target": "blackbox_tb_pkg::my_reg_block"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_component",
+   "target": "mini_uvm_pkg::uvm_component"
+  },
+  "chain": [
+   "my_reg_field",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "r": "uvm.type",
+  "type": {
+   "name": "my_reg_field",
+   "target": "blackbox_tb_pkg::my_reg_field"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_agent",
+   "target": "mini_uvm_pkg::uvm_agent"
+  },
+  "chain": [
+   "plain_agent",
+   "uvm_agent",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "agent",
+  "type": {
+   "name": "plain_agent",
+   "target": "blackbox_tb_pkg::plain_agent"
+  }
+ },
+ {
+  "handle": "drv",
+  "inst_name": "drv",
+  "owner": {
+   "name": "acme_vip_agent",
+   "target": "blackbox_tb_pkg::acme_vip_agent"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "acme_vip_driver",
+   "target": "blackbox_tb_pkg::acme_vip_driver"
+  }
+ },
+ {
+  "handle": "ral",
+  "inst_name": "ral",
+  "owner": {
+   "name": "bb_env",
+   "target": "blackbox_tb_pkg::bb_env"
+  },
+  "r": "uvm.child",
+  "state": "opaque",
+  "step": 0,
+  "type": {
+   "name": "my_reg_block",
+   "target": "blackbox_tb_pkg::my_reg_block"
+  }
+ },
+ {
+  "handle": "vip",
+  "inst_name": "vip",
+  "owner": {
+   "name": "bb_env",
+   "target": "blackbox_tb_pkg::bb_env"
+  },
+  "r": "uvm.child",
+  "step": 1,
+  "type": {
+   "name": "acme_vip_agent",
+   "target": "blackbox_tb_pkg::acme_vip_agent"
+  }
+ },
+ {
+  "handle": "agt",
+  "inst_name": "agt",
+  "owner": {
+   "name": "bb_env",
+   "target": "blackbox_tb_pkg::bb_env"
+  },
+  "r": "uvm.child",
+  "step": 2,
+  "type": {
+   "name": "plain_agent",
+   "target": "blackbox_tb_pkg::plain_agent"
+  }
+ },
+ {
+  "handle": "env",
+  "inst_name": "env",
+  "owner": {
+   "name": "bb_test",
+   "target": "blackbox_tb_pkg::bb_test"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "bb_env",
+   "target": "blackbox_tb_pkg::bb_env"
+  }
+ },
+ {
+  "handle": "f0",
+  "inst_name": "f0",
+  "owner": {
+   "name": "my_reg_block",
+   "target": "blackbox_tb_pkg::my_reg_block"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "my_reg_field",
+   "target": "blackbox_tb_pkg::my_reg_field"
+  }
+ }
+]

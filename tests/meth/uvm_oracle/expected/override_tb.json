@@ -1,0 +1,376 @@
+[
+ {
+  "component_count": 5,
+  "r": "uvm.root",
+  "root": {
+   "name": "ovr_test",
+   "target": "override_tb_pkg::ovr_test"
+  },
+  "root_candidates": [
+   "ovr_test"
+  ],
+  "root_origin": "run_test"
+ },
+ {
+  "base": {
+   "name": "ovr_driver",
+   "target": "override_tb_pkg::ovr_driver"
+  },
+  "chain": [
+   "fast_driver",
+   "ovr_driver",
+   "uvm_driver",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {
+    "calls": [
+     {
+      "method": "new",
+      "step": 0,
+      "super": true
+     }
+    ]
+   }
+  },
+  "ports": [
+   {
+    "declared_by": "uvm_driver",
+    "link": "seq_item",
+    "name": "seq_item_port",
+    "type": {
+     "name": "uvm_seq_item_pull_port#(uvm_object)"
+    }
+   },
+   {
+    "declared_by": "uvm_driver",
+    "link": "analysis",
+    "name": "rsp_port",
+    "type": {
+     "name": "uvm_analysis_port#(uvm_object)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "driver",
+  "type": {
+   "name": "fast_driver",
+   "target": "override_tb_pkg::fast_driver"
+  }
+ },
+ {
+  "base": {
+   "name": "ovr_monitor",
+   "target": "override_tb_pkg::ovr_monitor"
+  },
+  "chain": [
+   "noisy_monitor",
+   "ovr_monitor",
+   "uvm_monitor",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {
+    "calls": [
+     {
+      "method": "new",
+      "step": 0,
+      "super": true
+     }
+    ]
+   }
+  },
+  "r": "uvm.type",
+  "tier": "monitor",
+  "type": {
+   "name": "noisy_monitor",
+   "target": "override_tb_pkg::noisy_monitor"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_agent",
+   "target": "mini_uvm_pkg::uvm_agent"
+  },
+  "chain": [
+   "ovr_agent",
+   "uvm_agent",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "agent",
+  "type": {
+   "name": "ovr_agent",
+   "target": "override_tb_pkg::ovr_agent"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_driver",
+   "target": "mini_uvm_pkg::uvm_driver"
+  },
+  "chain": [
+   "ovr_driver",
+   "uvm_driver",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "uvm_driver",
+    "link": "seq_item",
+    "name": "seq_item_port",
+    "type": {
+     "name": "uvm_seq_item_pull_port#(uvm_object)"
+    }
+   },
+   {
+    "declared_by": "uvm_driver",
+    "link": "analysis",
+    "name": "rsp_port",
+    "type": {
+     "name": "uvm_analysis_port#(uvm_object)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "driver",
+  "type": {
+   "name": "ovr_driver",
+   "target": "override_tb_pkg::ovr_driver"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_env",
+   "target": "mini_uvm_pkg::uvm_env"
+  },
+  "chain": [
+   "ovr_env",
+   "uvm_env",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "env",
+  "type": {
+   "name": "ovr_env",
+   "target": "override_tb_pkg::ovr_env"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_monitor",
+   "target": "mini_uvm_pkg::uvm_monitor"
+  },
+  "chain": [
+   "ovr_monitor",
+   "uvm_monitor",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "monitor",
+  "type": {
+   "name": "ovr_monitor",
+   "target": "override_tb_pkg::ovr_monitor"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_test",
+   "target": "mini_uvm_pkg::uvm_test"
+  },
+  "chain": [
+   "ovr_test",
+   "uvm_test",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "test",
+  "type": {
+   "name": "ovr_test",
+   "target": "override_tb_pkg::ovr_test"
+  }
+ },
+ {
+  "handle": "drv",
+  "inst_name": "drv",
+  "owner": {
+   "name": "ovr_agent",
+   "target": "override_tb_pkg::ovr_agent"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "ovr_driver",
+   "target": "override_tb_pkg::ovr_driver"
+  }
+ },
+ {
+  "handle": "mon",
+  "inst_name": "mon",
+  "owner": {
+   "name": "ovr_agent",
+   "target": "override_tb_pkg::ovr_agent"
+  },
+  "r": "uvm.child",
+  "step": 1,
+  "type": {
+   "name": "ovr_monitor",
+   "target": "override_tb_pkg::ovr_monitor"
+  }
+ },
+ {
+  "handle": "agt",
+  "inst_name": "agt",
+  "owner": {
+   "name": "ovr_env",
+   "target": "override_tb_pkg::ovr_env"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "ovr_agent",
+   "target": "override_tb_pkg::ovr_agent"
+  }
+ },
+ {
+  "handle": "env",
+  "inst_name": "env",
+  "owner": {
+   "name": "ovr_test",
+   "target": "override_tb_pkg::ovr_test"
+  },
+  "r": "uvm.child",
+  "step": 13,
+  "type": {
+   "name": "ovr_env",
+   "target": "override_tb_pkg::ovr_env"
+  }
+ },
+ {
+  "method": "build_phase",
+  "original": {
+   "name": "ovr_driver",
+   "target": "override_tb_pkg::ovr_driver"
+  },
+  "owner": {
+   "name": "ovr_test",
+   "target": "override_tb_pkg::ovr_test"
+  },
+  "r": "uvm.override",
+  "replacement": {
+   "name": "fast_driver",
+   "target": "override_tb_pkg::fast_driver"
+  },
+  "step": 3
+ },
+ {
+  "method": "build_phase",
+  "original": {
+   "name": "ovr_item",
+   "target": "override_tb_pkg::ovr_item"
+  },
+  "owner": {
+   "name": "ovr_test",
+   "target": "override_tb_pkg::ovr_test"
+  },
+  "r": "uvm.override",
+  "replacement": {
+   "name": "big_item",
+   "target": "override_tb_pkg::big_item"
+  },
+  "step": 6
+ },
+ {
+  "conditional": true,
+  "method": "build_phase",
+  "original": {
+   "name": "ovr_monitor"
+  },
+  "owner": {
+   "name": "ovr_test",
+   "target": "override_tb_pkg::ovr_test"
+  },
+  "r": "uvm.override",
+  "replacement": {
+   "name": "noisy_moniter"
+  },
+  "step": 7,
+  "unknown": [
+   "noisy_moniter"
+  ]
+ },
+ {
+  "method": "build_phase",
+  "original": {
+   "name": "ovr_monitor"
+  },
+  "owner": {
+   "name": "ovr_test",
+   "target": "override_tb_pkg::ovr_test"
+  },
+  "r": "uvm.override",
+  "replacement": {
+   "name": "noisy_monitor",
+   "target": "override_tb_pkg::noisy_monitor"
+  },
+  "step": 9
+ },
+ {
+  "inst_path": "env.agt.drv",
+  "kind": "inst",
+  "method": "build_phase",
+  "original": {
+   "name": "ovr_driver",
+   "target": "override_tb_pkg::ovr_driver"
+  },
+  "owner": {
+   "name": "ovr_test",
+   "target": "override_tb_pkg::ovr_test"
+  },
+  "path_base": "owner",
+  "r": "uvm.override",
+  "replacement": {
+   "name": "fast_driver",
+   "target": "override_tb_pkg::fast_driver"
+  },
+  "step": 12
+ }
+]

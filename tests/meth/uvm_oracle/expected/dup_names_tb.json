@@ -1,0 +1,195 @@
+[
+ {
+  "base": {
+   "name": "uvm_agent",
+   "target": "mini_uvm_pkg::uvm_agent"
+  },
+  "chain": [
+   "agent",
+   "uvm_agent",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "agent",
+  "type": {
+   "name": "agent",
+   "target": "dup_a_pkg::agent"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_driver",
+   "target": "mini_uvm_pkg::uvm_driver"
+  },
+  "chain": [
+   "drv_t",
+   "uvm_driver",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "ports": [
+   {
+    "declared_by": "uvm_driver",
+    "link": "seq_item",
+    "name": "seq_item_port",
+    "type": {
+     "name": "uvm_seq_item_pull_port#(uvm_object)"
+    }
+   },
+   {
+    "declared_by": "uvm_driver",
+    "link": "analysis",
+    "name": "rsp_port",
+    "type": {
+     "name": "uvm_analysis_port#(uvm_object)"
+    }
+   }
+  ],
+  "r": "uvm.type",
+  "tier": "driver",
+  "type": {
+   "name": "drv_t",
+   "target": "dup_a_pkg::drv_t"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_agent",
+   "target": "mini_uvm_pkg::uvm_agent"
+  },
+  "chain": [
+   "agent",
+   "uvm_agent",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "agent",
+  "type": {
+   "name": "agent",
+   "target": "dup_b_pkg::agent"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_env",
+   "target": "mini_uvm_pkg::uvm_env"
+  },
+  "chain": [
+   "env",
+   "uvm_env",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "build_phase": {
+    "virtual": true
+   },
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "env",
+  "type": {
+   "name": "env",
+   "target": "dup_b_pkg::env"
+  }
+ },
+ {
+  "base": {
+   "name": "uvm_monitor",
+   "target": "mini_uvm_pkg::uvm_monitor"
+  },
+  "chain": [
+   "mon_t",
+   "uvm_monitor",
+   "uvm_component",
+   "uvm_object",
+   "uvm_void"
+  ],
+  "methods": {
+   "new": {}
+  },
+  "r": "uvm.type",
+  "tier": "monitor",
+  "type": {
+   "name": "mon_t",
+   "target": "dup_b_pkg::mon_t"
+  }
+ },
+ {
+  "handle": "drv",
+  "inst_name": "drv",
+  "owner": {
+   "name": "agent",
+   "target": "dup_a_pkg::agent"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "drv_t",
+   "target": "dup_a_pkg::drv_t"
+  }
+ },
+ {
+  "handle": "mon",
+  "inst_name": "mon",
+  "owner": {
+   "name": "agent",
+   "target": "dup_b_pkg::agent"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "mon_t",
+   "target": "dup_b_pkg::mon_t"
+  }
+ },
+ {
+  "handle": "a",
+  "inst_name": "a",
+  "owner": {
+   "name": "env",
+   "target": "dup_b_pkg::env"
+  },
+  "r": "uvm.child",
+  "step": 0,
+  "type": {
+   "name": "agent",
+   "target": "dup_a_pkg::agent"
+  }
+ },
+ {
+  "handle": "b",
+  "inst_name": "b",
+  "owner": {
+   "name": "env",
+   "target": "dup_b_pkg::env"
+  },
+  "r": "uvm.child",
+  "step": 1,
+  "type": {
+   "name": "agent",
+   "target": "dup_b_pkg::agent"
+  }
+ }
+]

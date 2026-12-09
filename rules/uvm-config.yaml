@@ -198,9 +198,11 @@ sv-rules:
         `set` for another component still counts.
 
         A field set only from the command line (`+uvm_set_config_int`) or
-        from code not compiled in is reported too; waive it there.
+        from code not compiled in is reported too; waive it there. A field a
+        component registers with a `uvm_field_*` macro is read by
+        `apply_config_settings` whether set or not, and is not reported.
       match: { kind: ConfigGet }
-      where: node.field != "" && config_sets(node).size() == 0
+      where: node.field != "" && !node.byFieldMacro && config_sets(node).size() == 0
       examples:
         - code: |
             import uvm_pkg::*; `include "uvm_macros.svh"
@@ -223,5 +225,68 @@ sv-rules:
               function void build_phase(uvm_phase phase);
                 uvm_config_db#(int)::set(this, "*", "n_?", 1);
                 if (!uvm_config_db#(int)::get(this, "", "n_0", n)) `uvm_fatal("CFG", "n")
+              endfunction
+            endclass
+
+    - id: SVCHK-UVM041
+      name: config-db-set-without-get
+      summary: A uvm_config_db set that no get in the design reads
+      tier: suspicious
+      family: uvm
+      message: >-
+        uvm_config_db::set of "${node.field}" is never read: no get in the
+        design names that field
+      doc: |
+        A `set` that no `get` names is dead: a typo in the field name, a
+        `get` that was removed, or a component that reads a differently
+        spelt field. The value never reaches anything.
+
+        A field is read by a `uvm_config_db` `get` of that name, by a
+        component that registers it with a `uvm_field_*` macro
+        (`apply_config_settings` in build_phase), or by UVM itself
+        (`is_active`, `default_sequence`, `recording_detail`, and the
+        sequencer and random-stimulus counts). Names pair as the UVM
+        module's `config_gets` pairs them: by name alone, either a glob
+        (`*`, `?`) the other matches, a field computed at run time with
+        every name. Scopes are not compared, so a `get` in another
+        component still counts.
+
+        A field read only by library code that is not compiled in (a VIP
+        given as a library), or through `uvm_resource_db` directly, is
+        reported too; waive it there.
+      match: { kind: ConfigSet }
+      where: >-
+        node.field != "" && config_gets(node).size() == 0
+        && !(node.field in ["is_active", "default_sequence", "recording_detail",
+          "count", "max_random_count", "max_random_depth", "pound_zero_count",
+          "wait_for_sequences_count", "check_connection_relationships"])
+      examples:
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            class my_drv extends uvm_component;
+              `uvm_component_utils(my_drv)
+              int n;
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              function void build_phase(uvm_phase phase);
+                uvm_config_db#(int)::set(this, "*", "num_pkts", 4);  // expect: SVCHK-UVM041
+                uvm_config_db#(int)::set(this, "*", "n", 1);
+                if (!uvm_config_db#(int)::get(this, "", "n", n)) `uvm_fatal("CFG", "n")
+              endfunction
+            endclass
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            class my_drv extends uvm_component;
+              int k;
+              `uvm_component_utils_begin(my_drv)
+                `uvm_field_int(k, UVM_ALL_ON)
+              `uvm_component_utils_end
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+            endclass
+            class my_env extends uvm_env;
+              `uvm_component_utils(my_env)
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              function void build_phase(uvm_phase phase);
+                uvm_config_db#(int)::set(this, "drv", "k", 3);
+                uvm_config_db#(uvm_active_passive_enum)::set(this, "agt", "is_active", UVM_PASSIVE);
               endfunction
             endclass

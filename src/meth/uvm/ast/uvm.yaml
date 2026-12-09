@@ -38,7 +38,9 @@ classes:
 - ConfigGet:
     super: facet::FacetNode
     doc: |
-        A `uvm_config_db#(T)::get(cntxt, inst_name, field_name, value)` call.
+        A `uvm_config_db#(T)::get(cntxt, inst_name, field_name, value)` call, or a
+        component's field registered with a `uvm_field_*` macro, which
+        apply_config_settings reads in build_phase.
 
         Attributes:
             field: the field name; empty when computed at run time
@@ -47,6 +49,8 @@ classes:
             valueType: T
             owner: the class whose method makes the call, or the module (definition)
                 whose code makes it
+            byFieldMacro: a registered field (cntxt `this`, instName empty,
+                valueType the field's type); else a get call
     data:
     - field:
         type: string
@@ -65,6 +69,10 @@ classes:
         type: P<sem::Decl>
         visit: false
         is_ctor: false
+    - byFieldMacro:
+        type: bool
+        is_ctor: false
+        init: false
 
 - FactoryOverride:
     super: facet::FacetNode

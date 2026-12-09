@@ -11,6 +11,8 @@
  * member; for each test class, a Root whose instance tree follows the
  * `T::type_id::create("name", this)` calls of each build_phase; a ConfigSet
  * or ConfigGet for each `uvm_config_db#(T)::set`/`get` call in user code, a
+ * ConfigGet (byFieldMacro) for each field a user component registers with a
+ * `uvm_field_*` macro (apply_config_settings reads it), a
  * FactoryOverride for each factory override, a SequenceStart for each
  * `seq.start(sqr)`.
  *
@@ -24,6 +26,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,6 +45,7 @@
 #include "svcheck/sem/INamedValue.h"
 #include "svcheck/sem/IOpaqueExpr.h"
 #include "svcheck/sem/IPackage.h"
+#include "svcheck/sem/IStmt.h"
 #include "svcheck/sem/ITypeRef.h"
 #include "svcheck/sem/IVariable.h"
 #include "ConfigGet.h"
@@ -313,6 +317,9 @@ public:
     struct Site { Kind kind; sem::ICall *call; sem::IDecl *owner; std::string method; };
     std::vector<Site> sites;
     std::map<std::string, std::vector<sem::IClass *>> classes;
+    /** A class property named in a `uvm_field_*` expansion of its class: once each. */
+    struct Field { sem::IClass *cls; sem::IVariable *var; sem::INamedValue *at; };
+    std::vector<Field> fields;
 
     void visitPackage(sem::IPackage *i) override {
         scoped(i->getInLibrary(), m_cls, m_method, [&] { VisitorBase::visitPackage(i); });
@@ -354,6 +361,30 @@ public:
         VisitorBase::visitCall(i);
     }
 
+    // The macro of the nearest node above that has one, within the statement:
+    // a macro argument (the field a `uvm_field_*` names) has none of its own.
+    void visitSemNode(sem::ISemNode *i) override {
+        if (!i->getMacro().empty() || dynamic_cast<sem::IStmt *>(i)) {
+            m_macro = i->getMacro();
+        }
+        VisitorBase::visitSemNode(i);
+    }
+
+    void visitNamedValue(sem::INamedValue *i) override {
+        auto *cls = dynamic_cast<sem::IClass *>(m_cls);
+        auto *var = dynamic_cast<sem::IVariable *>(i->getDecl());
+        if (!m_lib && cls && var && m_macro.rfind("uvm_field_", 0) == 0
+                && m_fieldSeen.insert(var).second) {
+            for (const sem::IDeclUP &m : cls->getMembers()) {
+                if (m.get() == var) {
+                    fields.push_back({cls, var, i});
+                    break;
+                }
+            }
+        }
+        VisitorBase::visitNamedValue(i);
+    }
+
 private:
     template <class F> void scoped(bool lib, sem::IDecl *cls, const std::string &method, F f) {
         bool outerLib = m_lib;
@@ -369,6 +400,8 @@ private:
     }
 
     std::map<const sem::IClass *, bool> m_seen;
+    std::set<const sem::IVariable *>    m_fieldSeen;
+    std::string                         m_macro;
     bool                                m_lib = false;
     sem::IDecl                          *m_cls = nullptr;   // class or definition
     std::string                         m_method;
@@ -522,6 +555,19 @@ static void extractCalls(facet::IExtractContext &cx) {
         case UvmCalls::Kind::Override: overrideFacet(cx, uc, s); break;
         case UvmCalls::Kind::Start:    startFacet(cx, s); break;
         }
+    }
+    for (const UvmCalls::Field &f : uc.fields) {
+        if (!cx.step()) {
+            return;
+        }
+        if (!cx.index().derivesFrom(f.cls, "uvm_pkg::uvm_component")) {
+            continue;   // only components apply config settings
+        }
+        ConfigGet *n = new ConfigGet();
+        n->setField(f.var->getName()); n->setInstName(""); n->setCntxt("this");
+        n->setValueType(f.var->getType()); n->setOwner(f.cls);
+        n->setByFieldMacro(true);
+        cx.build().add(n, f.at);
     }
 }
 

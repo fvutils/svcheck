@@ -52,6 +52,21 @@ astbuilder_models = {
         "doc_backticks": "literal",
         "paths": True,
     },
+    # The core facets (src/facet/ast/facet.yaml): what a rule reads when it
+    # matches a facet kind. Its P<sem::X> fields point into the model above.
+    "facet": {
+        "yaml": ["../src/facet/ast/facet.yaml"],
+        "refdirs": {"sem": "../src/ast"},
+        "projections": [
+            "sv_rule_projection:RuleProjection",
+            {"projection": "cpp", "namespace": "svcheck::facet"},
+        ],
+        "groups": [
+            ("facet", "Methodology facets"),
+        ],
+        "doc_backticks": "literal",
+        "paths": True,
+    },
 }
 
 exclude_patterns = ["_build", "design", "Thumbs.db", ".DS_Store"]

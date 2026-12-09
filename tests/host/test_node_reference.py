@@ -1,5 +1,5 @@
 """The documentation for rule authors (svcheck-plan P2.2): the node reference
-(docs/model/, generated from src/ast/*.yaml by pyastbuilder's Sphinx support)
+(docs/model/, generated from src/ast/*.yaml and src/facet/ast/facet.yaml by pyastbuilder's Sphinx support)
 and the function reference (docs/rules/functions.rst, generated from the
 function registry).
 
@@ -48,13 +48,23 @@ def test_rule_projection_matches_checker(model):
     from astbuilder.parser import Parser
     from sv_rule_projection import RuleProjection
 
-    ast = Ast()
-    for f in sorted(glob.glob(os.path.join(ROOT, "src", "ast", "*.yaml"))):
-        with open(f) as fp:
-            Parser(ast, f).parse(fp)
-    Linker().link(ast)
-    proj = RuleProjection(ast)
-    got = {(c.name, d.name): proj.field_type(c, d) for c in ast.classes for d in c.data}
+    from astbuilder.cmds.util import parse_refdirs
+
+    got = {}
+    # The model, then the core facets (whose P<sem::X> fields name the model).
+    for yamls, refdirs in (
+            (os.path.join(ROOT, "src", "ast", "*.yaml"), []),
+            (os.path.join(ROOT, "src", "facet", "ast", "*.yaml"),
+             ["sem=" + os.path.join(ROOT, "src", "ast")])):
+        ast = Ast()
+        for f in sorted(glob.glob(yamls)):
+            with open(f) as fp:
+                Parser(ast, f).parse(fp)
+        ast.refs = parse_refdirs(refdirs)
+        Linker().link(ast)
+        proj = RuleProjection(ast)
+        got.update({(c.name, d.name): proj.field_type(c, d)
+                    for c in ast.classes for d in c.data})
 
     want = {}
     for (cls, field) in got:
@@ -86,5 +96,6 @@ def test_docs_build(tmp_path):
          os.path.join(ROOT, "docs"), str(tmp_path / "html")],
         capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
-    for page in ("index", "rules/authoring", "rules/functions", "model/index", "model/stmt"):
+    for page in ("index", "rules/authoring", "rules/functions", "model/index", "model/stmt",
+                 "model/facet"):
         assert (tmp_path / "html" / (page + ".html")).is_file(), page

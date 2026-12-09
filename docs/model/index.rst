@@ -55,6 +55,13 @@ fields that do. Click a box, or a name in the list, to go to its page.
    stmt
    expr
    unit
+   facet
+
+Methodology facets
+------------------
+
+What methodology modules extract from the model, for rules that match a
+facet kind, is on :doc:`facet`.
 
 Class hierarchy
 ---------------

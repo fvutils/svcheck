@@ -192,8 +192,8 @@ package:
       type: raw
     - name: pyastbuilder
       src: pypi
-      # -refdir for layered models (svcheck-plan P2.7a).
-      version: ">=0.0.10"
+      # -refdir for layered models; Sphinx refdirs (svcheck-plan P2.7a).
+      version: ">=0.0.11"
     - name: ninja
       src: pypi
     - name: ivpm-build

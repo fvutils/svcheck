@@ -81,7 +81,10 @@ set(_svcheck_lib_src
   src/cli/Config.cpp
   src/cli/Lint.cpp
   src/cli/Out.cpp
-  src/cli/Query.cpp)
+  src/cli/Query.cpp
+  # The toy methodology module, registered only when SVCHECK_TEST_MODULES
+  # names it (tests/meth/toy/Toy.cpp).
+  tests/meth/toy/Toy.cpp)
 if (SVCHECK_SHARED)
   add_library(svcheck_lib SHARED ${_svcheck_lib_src})
   set_target_properties(svcheck_lib PROPERTIES

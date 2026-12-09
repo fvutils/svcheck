@@ -25,6 +25,7 @@
 #include "Query.h"
 #include "Out.h"
 #include "SlangWarnings.h"
+#include "../host/Lint.h"
 #include "pipeline/Selection.h"
 #include "rules/Rule.h"
 #include "run/Examples.h"
@@ -235,6 +236,14 @@ int explainRule(lint::LintEngine &engine, const std::string &name, const std::st
                 s += (s.empty() ? "" : "; ") + am.key + ": " + valueText(am.value.get());
             }
             outf("  applies to: %s (experimental)\n", s.c_str());
+        }
+        if (std::set<std::string> mods = host::neededModules(*rule); !mods.empty()) {
+            // "": a core facet kind, which every module builds
+            std::string s;
+            for (const std::string &m : mods) {
+                s += (s.empty() ? "" : ", ") + (m.empty() ? std::string("every methodology") : m);
+            }
+            outf("  needs:     %s (its facets are extracted only for this rule)\n", s.c_str());
         }
         outf("  defined in: %s:%u\n", shownPath(rule->m_file).c_str(), rule->m_mark.line);
         if (const lint::yaml::Node *os = rj->get("options"); os && !os->items.empty()) {

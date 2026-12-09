@@ -1,6 +1,7 @@
 # UVM pack, components and agents (sv-uvm-rules-assessment §3.7; consensus
 # pack §5.1: A4, A7, A12). svcheck-plan P2.5, batch 3; 038 is the contexts
-# trial's CTX002 (P2.5 (e)), 039 the consistency rule (P2.6). A4 is the
+# trial's CTX002 (P2.5 (e)), 039 the consistency rule (P2.6), 045 a boundary
+# rule on a type dependency (P2.8). A4 is the
 # assessment's UVM050 sketch (§4).
 sv-rules:
   version: 1
@@ -15,6 +16,23 @@ sv-rules:
     # The unit kinds of unit u, as the pack's classifiers give them.
     UNIT_KINDS: '["agent", "env", "test", "tb-top"]'
     unit_kinds(u): u.labels.filter(l, l in UNIT_KINDS)
+    # Class c's unit kinds are exactly [k]: a class of a mixed unit has none.
+    unit_only(c, k): >-
+      c != null && context(c, "unit") != null && unit_kinds(context(c, "unit")) == [k]
+    # The classes facet n names: a config_db call's value type, the class a
+    # create asks for, an override's two.
+    named_classes(n): >-
+      (n.isa(FactoryOverride) ? [n.original, n.replacement] :
+       n.isa(Creates) ? [n.requested] :
+       n.isa(ConfigGet) ? [n.valueType == null ? null : n.valueType.classDecl] :
+       n.isa(ConfigSet) ? [n.valueType == null ? null : n.valueType.classDecl] :
+       []).filter(c, c != null)
+    # The class or module whose code facet n is.
+    facet_owner(n): >-
+      n.isa(ConfigGet) ? n.owner : n.isa(ConfigSet) ? n.owner :
+      n.isa(Creates) ? n.owner : n.isa(FactoryOverride) ? n.owner : null
+    # Those of them in an env.
+    env_named(n): named_classes(n).filter(c, unit_only(c, "env"))
   rules:
     - id: SVCHK-UVM034
       name: monitor-drives-interface
@@ -330,5 +348,102 @@ sv-rules:
               class b_env extends uvm_env;
                 `uvm_component_utils(b_env)
                 function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              endclass
+            endpackage
+
+    # The first boundary rule on a type dependency (sv-contexts-trial §6;
+    # svcheck-plan P2.8): what CTX003 could not see, at level 1.
+    - id: SVCHK-UVM045
+      name: agent-names-env-class
+      summary: An agent's class names a class of an env, through config_db or the factory
+      tier: suspicious
+      family: uvm
+      message: >-
+        ${facet_owner(node).name} in agent ${context(facet_owner(node), "unit").name} names
+        ${env_named(node)[0].name}, of env ${context(env_named(node)[0], "unit").name};
+        an agent that depends on an env cannot be reused without it
+      doc: |
+        An agent is reused under envs it does not know, so nothing in it may
+        name a class of an env: a `uvm_config_db#(env_cfg)::get` of the
+        env's configuration object, a `type_id::create` or a factory
+        override of an env's class. Such an agent compiles only with that
+        env, and its package and the env's import each other. The agent
+        should take its own configuration object, which the env fills in
+        and sets.
+
+        A class's unit is the pack's classifiers': its own (an agent, a
+        driver, a monitor, an env), else its creator's, else its
+        package's. A class in a package that holds both an agent and an
+        env (SVCHK-UVM038) has no single unit and is not reported.
+
+        Sources: Mentor UVM Cookbook (agent configuration), Easier UVM.
+      match: { kind: [ConfigGet, ConfigSet, Creates, FactoryOverride] }
+      where: unit_only(facet_owner(node), "agent") && env_named(node).size() > 0
+      examples:
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            package e_env_pkg;
+              import uvm_pkg::*;
+              class e_env_cfg extends uvm_object;
+                `uvm_object_utils(e_env_cfg)
+                function new(string name = ""); super.new(name); endfunction
+              endclass
+              class e_sb extends uvm_scoreboard;
+                `uvm_component_utils(e_sb)
+                function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              endclass
+              class e_env extends uvm_env;
+                `uvm_component_utils(e_env)
+                e_sb sb;
+                function new(string name, uvm_component parent); super.new(name, parent); endfunction
+                function void build_phase(uvm_phase phase);
+                  sb = e_sb::type_id::create("sb", this);
+                endfunction
+              endclass
+            endpackage
+            package a_agent_pkg;
+              import uvm_pkg::*;
+              import e_env_pkg::*;
+              class a_agent extends uvm_agent;
+                `uvm_component_utils(a_agent)
+                e_env_cfg cfg;
+                e_sb sb;
+                function new(string name, uvm_component parent); super.new(name, parent); endfunction
+                function void build_phase(uvm_phase phase);
+                  if (!uvm_config_db#(e_env_cfg)::get(this, "", "cfg", cfg)) `uvm_fatal("CFG", "cfg")  // expect: SVCHK-UVM045
+                  if (!uvm_config_db#(e_sb)::get(this, "", "sb", sb)) `uvm_fatal("CFG", "sb")  // expect: SVCHK-UVM045
+                endfunction
+              endclass
+            endpackage
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            package a_agent_pkg;
+              import uvm_pkg::*;
+              class a_cfg extends uvm_object;
+                `uvm_object_utils(a_cfg)
+                function new(string name = ""); super.new(name); endfunction
+              endclass
+              class a_agent extends uvm_agent;
+                `uvm_component_utils(a_agent)
+                a_cfg cfg;
+                function new(string name, uvm_component parent); super.new(name, parent); endfunction
+                function void build_phase(uvm_phase phase);
+                  if (!uvm_config_db#(a_cfg)::get(this, "", "cfg", cfg)) `uvm_fatal("CFG", "cfg")
+                endfunction
+              endclass
+            endpackage
+            package e_env_pkg;
+              import uvm_pkg::*;
+              import a_agent_pkg::*;
+              class e_env extends uvm_env;
+                `uvm_component_utils(e_env)
+                a_agent agt;
+                a_cfg cfg;
+                function new(string name, uvm_component parent); super.new(name, parent); endfunction
+                function void build_phase(uvm_phase phase);
+                  cfg = a_cfg::type_id::create("cfg");
+                  uvm_config_db#(a_cfg)::set(this, "agt", "cfg", cfg);
+                  agt = a_agent::type_id::create("agt", this);
+                endfunction
               endclass
             endpackage

@@ -70,8 +70,8 @@ def test_a_rule_matches_the_modules_facets(tb):
     r = svcheck(tb, "toy.sv", "--rules", "r.yaml")
     assert r.returncode == 1, r.stderr
     assert r.stdout.splitlines() == [
-        "svcheck: warning: connection b.out -> self_loop (toy:self_loop) [TOY001]",
         "toy.sv:6:9: warning: class my_comp [TOY002]",
+        "toy.sv:9:7: warning: connection b.out -> self_loop (toy:self_loop) [TOY001]",
     ]
 
 
@@ -130,4 +130,4 @@ def test_a_rule_matches_the_modules_own_kind(tb):
     (tb / "t.yaml").write_text(TAG_RULES)
     r = svcheck(tb, "toy.sv", "--rules", "t.yaml")
     assert r.returncode == 1, r.stderr
-    assert r.stdout.splitlines() == ["svcheck: warning: tag tag:my_comp key tag:my_comp [TOY003]"]
+    assert r.stdout.splitlines() == ["toy.sv:6:9: warning: tag tag:my_comp key tag:my_comp [TOY003]"]

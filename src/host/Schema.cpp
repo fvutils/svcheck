@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <set>
 #include <string>
 #include <utility>
@@ -212,32 +213,51 @@ const Layer *layerAt(uint16_t kind) {
     return nullptr;
 }
 
-bool location(const rf::Node &n, ast::Location &loc) {
+// A facet node's `at`: the semantic node it was keyed to; else none.
+rf::Node facetAt(const rf::Node &n) {
     const Layer *l = layerAt(n.kind);
-    if (!l || !l->schema->location) {
-        loc = ast::Location();
-        return false;
+    if (!l || !(l->module || l->ns == "svcheck::facet")) {
+        return rf::Node{};
     }
-    if (!l->local) {
-        return l->schema->location(n, loc);
+    for (uint16_t c = n.kind; c; c = s_merged.classes[c].super) {
+        const rf::ClassInfo &ci = s_merged.classes[c];
+        for (uint16_t i = ci.firstField; i < ci.firstField + ci.numFields; i++) {
+            const rf::FieldInfo &f = s_merged.fields[i];
+            if (f.type == rf::FieldType::Node && f.get && !std::strcmp(f.name, "at")) {
+                rf::Value v = f.get(n.ptr, n.kind);
+                return v.kind == rf::Value::Kind::Node ? v.n : rf::Node{};
+            }
+        }
     }
-    rf::Node ln = n;
-    ln.kind = localKind(*l, n.kind);
-    return l->schema->location(ln, loc);
+    return rf::Node{};
+}
+
+// A layer's location getter on `n`; a facet with none is where its `at` is.
+bool layerLocation(const rf::Node &n, ast::Location &loc,
+        bool (*rf::Schema::*get)(const rf::Node &, ast::Location &)) {
+    const Layer *l = layerAt(n.kind);
+    if (l && l->schema->*get) {
+        rf::Node ln = n;
+        if (l->local) {
+            ln.kind = localKind(*l, n.kind);
+        }
+        if ((l->schema->*get)(ln, loc)) {
+            return true;
+        }
+    }
+    if (rf::Node at = facetAt(n)) {
+        return layerLocation(at, loc, get);
+    }
+    loc = ast::Location();
+    return false;
+}
+
+bool location(const rf::Node &n, ast::Location &loc) {
+    return layerLocation(n, loc, &rf::Schema::location);
 }
 
 bool nameLocation(const rf::Node &n, ast::Location &loc) {
-    const Layer *l = layerAt(n.kind);
-    if (!l || !l->schema->nameLocation) {
-        loc = ast::Location();
-        return false;
-    }
-    if (!l->local) {
-        return l->schema->nameLocation(n, loc);
-    }
-    rf::Node ln = n;
-    ln.kind = localKind(*l, n.kind);
-    return l->schema->nameLocation(ln, loc);
+    return layerLocation(n, loc, &rf::Schema::nameLocation);
 }
 
 // The layer a field's `ref` ("NS::Name") names: NS is the layer's namespace

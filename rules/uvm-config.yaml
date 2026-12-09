@@ -175,3 +175,53 @@ sv-rules:
                 run_test();
               end
             endmodule
+
+    - id: SVCHK-UVM040
+      name: config-db-get-without-set
+      summary: A uvm_config_db get that no set in the design can supply
+      tier: suspicious
+      family: uvm
+      message: >-
+        uvm_config_db::get of "${node.field}" can never succeed: no set in the
+        design names that field
+      doc: |
+        A `get` returns 0, and leaves its variable as it was, when no `set`
+        names its field. With no `set` of that field anywhere in the design
+        (a typo, or a setting that was removed), the `get` never succeeds,
+        and the component runs on its default.
+
+        The field names are paired as the UVM module's `config_sets` pairs
+        them: by name alone, either name a glob (`*`, `?`) the other
+        matches, and a field computed at run time pairs with every name. A
+        `get` of a computed field, and one in a design with a `set` of a
+        computed field, are not reported. Scopes are not compared, so a
+        `set` for another component still counts.
+
+        A field set only from the command line (`+uvm_set_config_int`) or
+        from code not compiled in is reported too; waive it there.
+      match: { kind: ConfigGet }
+      where: node.field != "" && config_sets(node).size() == 0
+      examples:
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            class my_drv extends uvm_component;
+              `uvm_component_utils(my_drv)
+              int n, m;
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              function void build_phase(uvm_phase phase);
+                uvm_config_db#(int)::set(this, "*", "n", 1);
+                if (!uvm_config_db#(int)::get(this, "", "n", n)) `uvm_fatal("CFG", "n")
+                if (!uvm_config_db#(int)::get(this, "", "max_m", m)) `uvm_fatal("CFG", "m")  // expect: SVCHK-UVM040
+              endfunction
+            endclass
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            class my_drv extends uvm_component;
+              `uvm_component_utils(my_drv)
+              int n, m;
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              function void build_phase(uvm_phase phase);
+                uvm_config_db#(int)::set(this, "*", "n_?", 1);
+                if (!uvm_config_db#(int)::get(this, "", "n_0", n)) `uvm_fatal("CFG", "n")
+              endfunction
+            endclass

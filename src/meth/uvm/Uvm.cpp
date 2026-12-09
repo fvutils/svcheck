@@ -155,6 +155,24 @@ private:
             if (auto *a = dynamic_cast<const sem::IAssign *>(e)) {
                 e = unwrap(a->getRhs());
             }
+            if (auto *nc = dynamic_cast<const sem::INewClass *>(e); nc && !nc->getIsSuper()) {
+                // `x = new("x", this)` of a component (not a port or export).
+                auto *ncm = const_cast<sem::INewClass *>(nc);
+                sem::ITypeRef *t = ncm->getType();
+                sem::IClass *req = t ? t->getClassDecl() : nullptr;
+                if (!req || !m_cx.index().derivesFrom(req, "uvm_pkg::uvm_component")) {
+                    continue;
+                }
+                if (!m_cx.step()) {
+                    m_cx.build().havoc(m_root, facet::HavocKind::Budget, ncm);
+                    return false;
+                }
+                const sem::IExpr *arg = nc->getArgs().empty() ? nullptr : nc->getArgs()[0].get();
+                if (!add(parent, req, arg, facet::CreatedBy::New, ncm, site.inLoop, depth)) {
+                    return false;
+                }
+                continue;
+            }
             auto *call = const_cast<sem::ICall *>(dynamic_cast<const sem::ICall *>(e));
             if (!call) {
                 continue;
@@ -180,28 +198,34 @@ private:
             if (!req) {
                 continue;
             }
-            // A name computed at run time is empty; its path segment is `*`.
-            std::optional<std::string> name;
-            if (!call->getArgs().empty()) {
-                name = rx.constString(call->getArgs()[0].get());
-            }
-            auto it = m_types.find(req);
-            facet::IInstance *inst = m_cx.build().instance(
-                m_root, parent, name ? *name : "*",
-                it != m_types.end() ? it->second : nullptr,
-                facet::CreatedBy::Factory, call);
-            if (!name) {
-                inst->setName("");
-            }
-            inst->setRequested(req);
-            if (site.inLoop || !name) {
-                inst->setMultiplicity(-1);
-            }
-            if (!expand(inst, req, depth+1)) {
+            const sem::IExpr *arg = call->getArgs().empty() ? nullptr : call->getArgs()[0].get();
+            if (!add(parent, req, arg, facet::CreatedBy::Factory, call, site.inLoop, depth)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /** Adds an instance of `req` named by `nameArg` below `parent`, and what it builds. */
+    bool add(facet::IInstance *parent, sem::IClass *req, const sem::IExpr *nameArg,
+             facet::CreatedBy by, sem::IExpr *site, bool inLoop, int depth) {
+        // A name computed at run time is empty; its path segment is `*`.
+        std::optional<std::string> name;
+        if (nameArg) {
+            name = m_cx.recognise().constString(nameArg);
+        }
+        auto it = m_types.find(req);
+        facet::IInstance *inst = m_cx.build().instance(
+            m_root, parent, name ? *name : "*",
+            it != m_types.end() ? it->second : nullptr, by, site);
+        if (!name) {
+            inst->setName("");
+        }
+        inst->setRequested(req);
+        if (inLoop || !name) {
+            inst->setMultiplicity(-1);
+        }
+        return expand(inst, req, depth+1);
     }
 
     facet::IExtractContext  &m_cx;

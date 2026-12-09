@@ -23,10 +23,7 @@ EXPECTED = os.path.join(ORACLE, "expected")
 EXTRA = {"stitch_vip_tb": ["stitch_vip.sv"]}
 
 # Known mismatches: (tb, kind) -> reason; each is an outline part 2.7b.6d...
-_NEW = "a component made with new is not a child (2.7b.6e)"
 KNOWN = {
-    ("basic_tb", "child"): _NEW,
-    ("big_tb", "child"): _NEW,
     ("stitch_tb", "child"):
         "creates in a helper function of build_phase are missed (2.7b.6f)",
     ("dup_names_tb", "child"):
@@ -64,8 +61,9 @@ def oracle(tb):
         elif kind == "uvm.type" and r.get("tier"):
             out["type"].add((_target(r["type"]), r["tier"]))
         elif kind == "uvm.child":
+            # svcheck's requested class is the generic one: no `#(...)`.
             out["child"].add((r["owner"]["name"], r.get("inst_name", "?"),
-                              r["type"]["name"]))
+                              r["type"]["name"].split("#")[0]))
         elif kind == "uvm.config":
             out["config"].add((r["action"], r["owner"]["name"], r["cntxt"],
                                r["scope"], r.get("field", ""), r["type"]))
@@ -102,7 +100,9 @@ def facets(tb, tmp):
             out["type"].add((t["cls"], TIER.get(role, role)))
     for root in fs["roots"]:
         out["root"].add(root["top"])
-        type_of = {i["path"]: _short(i["type"][len("type:"):])
+        # A uvm_pkg class (a `new`-built fifo) has no component type.
+        type_of = {i["path"]: _short(i["type"][len("type:"):] if i["type"]
+                                     else i["requested"])
                    for i in root["instances"]}
         for i in root["instances"]:
             if i["parent"] is None:

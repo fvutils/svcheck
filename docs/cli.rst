@@ -86,32 +86,91 @@ class in a package named ``*_agent_pkg``, ``SVCHK-UVM039`` reports it.
 Configuration
 =============
 
-``--config FILE`` reads a YAML (or JSON) file. Paths and globs in it are
-relative to its directory. The format is provisional: a TOML form and
-discovery of a project file are to come.
+A project configures svcheck in ``svcheck.toml``, or in the ``[tool.svcheck]``
+table of its ``pyproject.toml``. Paths and globs in it are relative to the
+file's directory.
+
+.. code-block:: toml
+
+   # svcheck.toml
+   rules = ["rules/"]
+   preset = "lowrisc-dv"                  # a house style (Presets, above)
+   library = ["vip/**"]                   # library code, as --library-dir
+   profile = "recommended"
+   ignore = ["style"]
+   severity = { SVCHK-UVM020 = "error" }
+   warnings = { error = ["correctness"] }
+   options = { min = 4 }                  # a rule file's options, for each of its rules
+
+   [rule.class-suffix]                    # a rule's options
+   driver = "_drv"
+
+   [[overrides]]                          # in order; a later one wins
+   files = ["vendor/**"]
+   profile = "none"
+
+   [[overrides]]
+   context = "agent"                      # or "agent(apb)" for one unit
+   select = ["family:emulation"]
+
+   [[contexts]]                           # declared contexts
+   files = ["third_party/**"]
+   context = "vip"
+   axis = "provenance"
+
+In ``pyproject.toml`` the same keys go under ``[tool.svcheck]``
+(``[tool.svcheck.rule.class-suffix]``, ``[[tool.svcheck.overrides]]``, ...).
+
+Without ``--config``, svcheck looks for the file in the current directory,
+then in each directory above it, and stops at the first that holds one, or at
+the repository's root (a directory with ``.git``). Where a directory has both,
+``svcheck.toml`` is used; a ``pyproject.toml`` without a ``[tool.svcheck]``
+table is passed over. ``--no-config`` turns the search off, and
+``--show-config`` prints the file it used as ``config``.
+
+``--config FILE`` reads the named file instead: a ``.toml`` file as above, or
+a YAML or JSON file with the same keys under ``svcheck:``:
 
 .. code-block:: yaml
 
    svcheck:
-     rules: [rules/]
-     preset: lowrisc-dv                     # a house style (Presets, above)
-     library: ["vip/**"]                    # library code, as --library-dir
-     profile: recommended
+     preset: lowrisc-dv
      ignore: [style]
-     severity: { SVCHK-UVM020: error }
-     warnings: { error: [correctness] }
-     rule:
-       class-suffix: { driver: _drv }       # a rule's options
-     options: { min: 4 }                    # a rule file's options, for each of its rules
-     overrides:                             # in order; a later one wins
+     overrides:
        - files: ["vendor/**"]
          profile: none
-       - context: agent                     # or "agent(apb)" for one unit
-         select: [family:emulation]
-     contexts:                              # declared contexts
-       - files: ["third_party/**"]
-         context: vip
-         axis: provenance
+
+The keys:
+
+``rules``
+   Rule files or directories, as ``--rules``.
+``preset``
+   A built-in house style (Presets, above); ``--preset`` wins.
+``library``
+   Globs for library code (VIP), as ``--library-dir``.
+``profile``, ``select``, ``ignore``
+   The rules to run, as ``--profile``, ``--select`` and ``--ignore``; the
+   command line is a layer over them.
+``rules-version``
+   A rules version, such as ``"2026.1"``: the profile leaves out rules added
+   after it, so an upgrade of svcheck adds no new findings until it is raised.
+``rule``
+   A rule's options, by ID or name: ``{<rule>: {<option>: value}}``.
+``options``
+   A rule file's file-level options, ``{<option>: value}``, set for every rule
+   of the file that has the option. ``rule`` in the same table wins; an
+   unknown name is an error.
+``severity``
+   ``{<selector>: error | warning | info | off}``.
+``warnings``
+   Which warnings are errors: ``{error: true | [selector...],
+   no-error: [selector...], none: bool}``.
+``overrides``
+   A list, in order (a later one wins). Each has ``files`` (globs),
+   ``context`` (a label, a list of them, or ``"label(unit)"``), or both, and
+   any of ``profile``, ``select``, ``ignore``, ``rule`` and ``options``.
+``contexts``
+   Declared contexts: a list of ``{files | packages, context, axis}``.
 
 An override applies to the files its ``files`` globs match and, with
 ``context``, to the code whose context has one of its labels (see

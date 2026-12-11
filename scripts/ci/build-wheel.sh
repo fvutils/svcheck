@@ -8,6 +8,8 @@
 #   docker run --rm -v "$PWD:/w" -w /w quay.io/pypa/manylinux_2_28_x86_64 \
 #     scripts/ci/build-wheel.sh
 #
+# (manylinux_2_28_aarch64 on an arm host builds the aarch64 wheels.)
+#
 # Leaves the repaired wheels in dist/: one per CPython in PYTHONS (the
 # package has extension modules since svcheck-plan P2.6b). CMake builds the
 # native code once, with the first; the others reuse build/ (SVCHECK_PREBUILT).
@@ -39,7 +41,7 @@ for t in $PYTHONS; do
 done
 
 echo "=== auditwheel ==="
-# PyPI rejects a plain linux_x86_64 tag; repair retags each manylinux_2_28
+# PyPI rejects a plain linux_<arch> tag; repair retags each manylinux_2_28
 # after checking the native code's symbol versions against that policy.
 for w in dist/*.whl; do
   auditwheel repair -w wheelhouse "$w"

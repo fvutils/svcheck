@@ -10,10 +10,11 @@
 # remapped to git.dvkit.org plus the internal-identifier check. The build
 # itself is scripts/ci/build-wheel.sh, shared by both.
 #
-# svcheck's wheels are native (cpXY-cpXY-manylinux_2_28_x86_64, one per
-# CPython: the executable, libsvcheck and the extension modules), so the build
-# runs in the manylinux_2_28 image rather than on the bare runner as the
-# template does.
+# svcheck's wheels are native (cpXY-cpXY-manylinux_2_28_{x86_64,aarch64}, one
+# per CPython and architecture: the executable, libsvcheck and the extension
+# modules), so the build runs in the manylinux_2_28 image rather than on the
+# bare runner as the template does. aarch64 is built here only: Forgejo has no
+# arm runner, so a Forgejo release would ship x86_64 alone.
 #
 # Publish jobs FAIL CLOSED on an unreachable release-authority switch on a tag
 # (template decision, 2026-08-30).
@@ -59,9 +60,19 @@ jobs:
 
   # --------------------------------------------------------------- build ----
   build:
-    name: Build and test (linux x86_64)
-    runs-on: ubuntu-latest
-    container: quay.io/pypa/manylinux_2_28_x86_64
+    name: Build and test (linux ${{ matrix.arch }})
+    # Native runners for both: ubuntu-24.04-arm is free for public repos, and
+    # avoids QEMU, which would make the native build several times slower.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: quay.io/pypa/manylinux_2_28_${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,7 +105,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: dist-svcheck
+          name: dist-svcheck-${{ matrix.arch }}
           path: dist/*
           if-no-files-found: error
 
@@ -112,7 +123,9 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: dist-svcheck
+          # One artifact per architecture, merged into one dist/.
+          pattern: dist-svcheck-*
+          merge-multiple: true
           path: dist
 
       - name: Check the tag IS the version

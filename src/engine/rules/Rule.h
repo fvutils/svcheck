@@ -62,6 +62,7 @@ struct RuleOption {
     cel::Value                  def;
     std::vector<cel::Value>     choices;
     std::string                 help;
+    bool                        file = false;   // a file option: the config's `options` sets it
 };
 
 /** A named `let:` sub-expression, checked; later ones see earlier ones. */

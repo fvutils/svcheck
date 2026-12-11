@@ -235,7 +235,8 @@ bool readConfig(const std::string &path, Config &out, std::string &err) {
     }
     out.root = root;
     static const std::vector<std::string> keys = {"rules", "profile", "select", "ignore",
-        "rules-version", "rule", "severity", "warnings", "overrides", "contexts", "preset", "library"};
+        "rules-version", "rule", "options", "severity", "warnings", "overrides", "contexts",
+        "preset", "library"};
     for (const lint::yaml::Node::Member &m : root->members) {
         if (std::find(keys.begin(), keys.end(), m.key) == keys.end()) {
             err += path + ": svcheck." + m.key + ": unknown key\n";

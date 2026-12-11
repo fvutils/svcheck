@@ -173,7 +173,8 @@ struct SelectionGroup {
     std::set<std::string>                   enabled;
     std::set<std::string>                   explicitIds;    // enabled by name (E3(a))
     std::vector<std::string>                heldBack;
-    // `[lint.rule.<name>]`, merged: rule ID -> option -> value (a node of the input).
+    // `[lint.rule.<name>]` and `[lint.options]` (file options, given to each rule of a
+    // file that declares them), merged: rule ID -> option -> value (a node of the input).
     std::map<std::string, std::map<std::string, const yaml::Node *>> options;
 };
 
@@ -181,9 +182,9 @@ struct SelectionGroup {
  * A resolved selection (C7.1): the input JSON, as the configuration's
  * TOML parsed,
  *   {"lint": {"profile", "select", "ignore", "rules-version",
- *             "rule": {name: {opt: value}},
+ *             "rule": {name: {opt: value}}, "options": {file option: value},
  *             "overrides": [{"files": [glob...], "context": [label...],
- *                            "profile", "select", "ignore", "rule"}]},
+ *                            "profile", "select", "ignore", "rule", "options"}]},
  *    "preset": {"name", "select", "ignore", "rule"},
  *    "command_line": {"select", "ignore"},
  *    "severity": {selector: severity},
@@ -256,6 +257,7 @@ private:
         bool                        hasProfile = false;
         std::string                 profile;
         const yaml::Node            *rule = nullptr;
+        const yaml::Node            *options = nullptr;     // file options: name -> value
         std::vector<std::string>    files;      // overrides only
         std::vector<std::string>    contexts;   // overrides only: "label" or "label(unit)"
     };
@@ -264,6 +266,7 @@ private:
     void readSelectors(const yaml::Node *n, const std::string &key, std::vector<Selector> &out);
     void readStrings(const yaml::Node *n, const std::string &key, std::vector<std::string> &out);
     void readOptions(const yaml::Node *rule, const std::string &key);
+    void readFileOptions(const yaml::Node *options, const std::string &key);
     void expandSeverity(const yaml::Node *n);
     void expandCodes(const yaml::Node *n, const std::string &key,
         std::vector<std::string> &ids, std::map<std::string, std::string> *spelling);

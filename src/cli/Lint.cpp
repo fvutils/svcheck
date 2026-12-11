@@ -794,7 +794,8 @@ std::string selectionJson(const LintOptions &opts, const Config &cfg,
     auto get = [root](const char *k) { return root ? root->get(k) : nullptr; };
     JsonWriter w;
     w.beginObject().key("lint").beginObject();
-    for (const char *k : {"select", "ignore", "rules-version", "rule", "overrides"}) {
+    for (const char *k : {"select", "ignore", "rules-version", "rule", "options",
+            "overrides"}) {
         if (const lint::yaml::Node *n = get(k)) {
             w.key(k);
             writeJson(w, n);

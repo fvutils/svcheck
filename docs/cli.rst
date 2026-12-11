@@ -102,6 +102,7 @@ discovery of a project file are to come.
      warnings: { error: [correctness] }
      rule:
        class-suffix: { driver: _drv }       # a rule's options
+     options: { min: 4 }                    # a rule file's options, for each of its rules
      overrides:                             # in order; a later one wins
        - files: ["vendor/**"]
          profile: none

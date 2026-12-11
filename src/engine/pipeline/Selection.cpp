@@ -582,6 +582,7 @@ Selection::Selection(Catalogue &cat, const yaml::Node &input) : m_cat(cat) {
     }
     readOptions(m_preset.rule, "preset.rule");
     readOptions(m_base.rule, "lint.rule");
+    readFileOptions(m_base.options, "lint.options");
     if (lint) {
         if (const yaml::Node *ovs = lint->get("overrides")) {
             if (ovs->kind != NK::Seq) {
@@ -592,6 +593,7 @@ Selection::Selection(Catalogue &cat, const yaml::Node &input) : m_cat(cat) {
                     m_overrides.emplace_back();
                     readLayer(ovs->items[i].get(), key, m_overrides.back(), true);
                     readOptions(m_overrides.back().rule, key + ".rule");
+                    readFileOptions(m_overrides.back().options, key + ".options");
                 }
             }
         }
@@ -660,10 +662,10 @@ void Selection::readLayer(const yaml::Node *n, const std::string &key, Layer &l,
         return;
     }
     static const std::vector<std::string> lintKeys = {
-        "profile", "select", "ignore", "rules-version", "rule", "overrides", "baseline",
-        "rules"};
+        "profile", "select", "ignore", "rules-version", "rule", "options", "overrides",
+        "baseline", "rules"};
     static const std::vector<std::string> overrideKeys = {
-        "files", "context", "profile", "select", "ignore", "rule"};
+        "files", "context", "profile", "select", "ignore", "rule", "options"};
     static const std::vector<std::string> cliKeys = {"select", "ignore"};
     static const std::vector<std::string> presetKeys = {"name", "select", "ignore", "rule"};
     const std::vector<std::string> &known = isOverride ? overrideKeys
@@ -688,6 +690,13 @@ void Selection::readLayer(const yaml::Node *n, const std::string &key, Layer &l,
             l.rule = r;
         } else if (r->kind != NK::Null) {
             error("request", key + ".rule", key + ".rule: not an object");
+        }
+    }
+    if (const yaml::Node *o = n->get("options")) {
+        if (o->kind == NK::Map) {
+            l.options = o;
+        } else if (o->kind != NK::Null) {
+            error("request", key + ".options", key + ".options: not an object");
         }
     }
     if (isOverride) {
@@ -735,6 +744,36 @@ void Selection::readOptions(const yaml::Node *rule, const std::string &key) {
                 "'" + shown + "' configures an unknown lint rule; " + detail);
         } else if (m.value->kind != NK::Map) {
             error("request", key + "." + m.key, key + "." + m.key + ": not an object");
+        }
+    }
+}
+
+// A file option is declared by a rule file's top-level `options:`; each rule of
+// the file carries it (rules::RuleOption::file).
+void Selection::readFileOptions(const yaml::Node *options, const std::string &key) {
+    if (!options) {
+        return;
+    }
+    std::vector<std::string> names;
+    for (const MarkerMeta *md : m_cat.lint()) {
+        if (md->rule) {
+            for (const rules::RuleOption &o : md->rule->m_options) {
+                if (o.file) {
+                    names.push_back(o.name);
+                }
+            }
+        }
+    }
+    std::sort(names.begin(), names.end());
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+    for (const yaml::Node::Member &m : options->members) {
+        if (!std::binary_search(names.begin(), names.end(), m.key)) {
+            std::string hint = suggest(m.key, names);
+            std::string detail = hint.empty() ? "no loaded rule file declares it"
+                : "did you mean '" + hint + "'?";
+            std::string shown = (key == "lint.options") ? "[lint.options] " + m.key
+                : key + "." + m.key;
+            error(key + "." + m.key, m.key, "'" + shown + "' is not a file option; " + detail);
         }
     }
 }
@@ -886,12 +925,35 @@ void Selection::build(SelectionGroup &g) {
     overlay(m_cli, g.enabled, g.explicitIds);
     g.heldBack = m_cat.heldBack(g.profile);
 
-    std::vector<const yaml::Node *> tables = {m_preset.rule, m_base.rule};
+    // Layer by layer, a layer's file options and then its rule tables: a later
+    // layer wins, and in a layer `rule.<name>` wins over `options`.
+    std::vector<std::pair<const yaml::Node *, bool>> tables = {{m_preset.rule, false},
+        {m_base.options, true}, {m_base.rule, false}};
     for (uint32_t i : g.overrides) {
-        tables.push_back(m_overrides[i].rule);
+        tables.emplace_back(m_overrides[i].options, true);
+        tables.emplace_back(m_overrides[i].rule, false);
     }
-    for (const yaml::Node *t : tables) {
+    for (const auto &tf : tables) {
+        const yaml::Node *t = tf.first;
         if (!t) {
+            continue;
+        }
+        if (tf.second) {
+            for (const MarkerMeta *md : m_cat.lint()) {
+                if (!md->rule) {
+                    continue;
+                }
+                for (const rules::RuleOption &ro : md->rule->m_options) {
+                    if (!ro.file) {
+                        continue;
+                    }
+                    for (const yaml::Node::Member &o : t->members) {
+                        if (o.key == ro.name) {
+                            g.options[md->id][o.key] = o.value.get();
+                        }
+                    }
+                }
+            }
             continue;
         }
         for (const yaml::Node::Member &m : t->members) {

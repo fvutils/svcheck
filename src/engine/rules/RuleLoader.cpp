@@ -1279,6 +1279,7 @@ private:
                 }
             }
             if (!clash) {
+                o.file = true;
                 m_fileOptions.push_back(std::move(o));
                 m_fileOptionFile.push_back(m_cur);
             }

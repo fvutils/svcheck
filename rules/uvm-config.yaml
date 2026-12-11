@@ -8,6 +8,14 @@ sv-rules:
     str_arg(k, i): "k.args.size() > i ? const_string(k.args[i]).orValue(\"\") : \"\""
     # A ConfigSet/ConfigGet facet whose value is a virtual interface.
     is_vif(f): f.valueType != null && f.valueType.isVirtualInterface
+    # Component class c is never built: an env nothing creates (a test
+    # creates its env), or a class only such classes create, two levels down
+    # (env, agent, driver): a VIP's env compiled into another IP's bench.
+    unbuilt0(c): c != null && "env" in roles(c) && creators(c).size() == 0
+    unbuilt1(c): >-
+      unbuilt0(c) || c != null && creators(c).size() > 0 && creators(c).all(p, unbuilt0(p))
+    unbuilt(c): >-
+      unbuilt1(c) || c != null && creators(c).size() > 0 && creators(c).all(p, unbuilt1(p))
     # What is wrong with a config_db set/get's names, or "".
     name_problem(k): >-
       str_arg(k, 2).matches("[*?\\[\\]{}()+^$|]")
@@ -204,9 +212,17 @@ sv-rules:
         component registers with a `uvm_field_*` macro is read by
         `apply_config_settings` whether set or not, and is not reported. A
         `get` of a virtual interface is SVCHK-UVM044's.
+
+        A `get` that runs only in some configurations is not reported: one
+        under an `if`, `case` or loop of its method other than the one
+        testing its result, one whose failure is handled without a fatal or
+        an error (`if (!get(...)) x = default;`), and one in a component
+        that is never built (an env nothing creates, and the classes only
+        it creates).
       match: { kind: ConfigGet }
       where: >-
         node.field != "" && !node.byFieldMacro && !is_vif(node)
+        && !node.guarded && !node.fallback && !unbuilt(node.owner)
         && config_sets(node).size() == 0
       examples:
         - code: |
@@ -230,6 +246,28 @@ sv-rules:
               function void build_phase(uvm_phase phase);
                 uvm_config_db#(int)::set(this, "*", "n_?", 1);
                 if (!uvm_config_db#(int)::get(this, "", "n_0", n)) `uvm_fatal("CFG", "n")
+              endfunction
+            endclass
+        - code: |
+            import uvm_pkg::*; `include "uvm_macros.svh"
+            class my_drv extends uvm_component;
+              `uvm_component_utils(my_drv)
+              int n, m;
+              bit en;
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              function void build_phase(uvm_phase phase);
+                if (en) begin
+                  if (!uvm_config_db#(int)::get(this, "", "max_m", m)) `uvm_fatal("CFG", "m")
+                end
+                if (!uvm_config_db#(int)::get(this, "", "n", n)) n = 4;
+              endfunction
+            endclass
+            class vip_env extends uvm_env;
+              `uvm_component_utils(vip_env)
+              int k;
+              function new(string name, uvm_component parent); super.new(name, parent); endfunction
+              function void build_phase(uvm_phase phase);
+                if (!uvm_config_db#(int)::get(this, "", "k", k)) `uvm_fatal("CFG", "k")
               endfunction
             endclass
 
@@ -379,10 +417,12 @@ sv-rules:
         module's `config_sets`), either a glob the other matches, a field
         computed at run time with every name; scopes are not compared. An
         interface set only by code that is not compiled in is reported
-        too; waive it there.
+        too; waive it there. A `get` that runs only in some configurations
+        is not reported, as for SVCHK-UVM040.
       match: { kind: ConfigGet }
       where: >-
         node.field != "" && !node.byFieldMacro && is_vif(node)
+        && !node.guarded && !node.fallback && !unbuilt(node.owner)
         && config_sets(node).size() == 0
       examples:
         - code: |

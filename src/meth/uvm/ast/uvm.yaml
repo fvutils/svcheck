@@ -51,6 +51,11 @@ classes:
                 whose code makes it
             byFieldMacro: a registered field (cntxt `this`, instName empty,
                 valueType the field's type); else a get call
+            guarded: the call is under an if, case or loop of its method whose
+                condition is not the call's own (it runs only in some configurations)
+            fallback: the call is in an if condition and neither branch reports a
+                fatal or an error (`uvm_fatal, `uvm_error): a failed get is handled,
+                such as by a default
     data:
     - field:
         type: string
@@ -70,6 +75,14 @@ classes:
         visit: false
         is_ctor: false
     - byFieldMacro:
+        type: bool
+        is_ctor: false
+        init: false
+    - guarded:
+        type: bool
+        is_ctor: false
+        init: false
+    - fallback:
         type: bool
         is_ctor: false
         init: false

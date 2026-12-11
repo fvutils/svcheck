@@ -314,7 +314,13 @@ static std::string_view qnameOf(sem::ICall *call) {
 class UvmCalls : public sem::VisitorBase {
 public:
     enum class Kind { Config, Override, Start };
-    struct Site { Kind kind; sem::ICall *call; sem::IDecl *owner; std::string method; };
+    struct Site {
+        Kind kind; sem::ICall *call; sem::IDecl *owner; std::string method;
+        /** Under an if, case or loop of its method whose condition is not the call's. */
+        bool guarded = false;
+        /** The if whose condition holds the call, if any. */
+        sem::IIf *condIf = nullptr;
+    };
     std::vector<Site> sites;
     std::map<std::string, std::vector<sem::IClass *>> classes;
     /** The names of every class, user and library. */
@@ -351,7 +357,7 @@ public:
         const std::string &n = i->getName();
         if (m_lib || q.empty()) {
         } else if ((n == "set" || n == "get") && q == "uvm_pkg::uvm_config_db") {
-            sites.push_back({Kind::Config, i, m_cls, m_method});
+            sites.push_back({Kind::Config, i, m_cls, m_method, m_guard > 0, m_condIf});
         } else if (n.rfind("set_", 0) == 0 && n.find("_override") != std::string::npos
                 && (q == "uvm_pkg::uvm_component" || q == "uvm_pkg::uvm_factory"
                     || q == "uvm_pkg::uvm_default_factory"
@@ -363,6 +369,27 @@ public:
         }
         VisitorBase::visitCall(i);
     }
+
+    void visitIf(sem::IIf *i) override {
+        visitStmt(i);
+        sem::IIf *outer = m_condIf;
+        m_condIf = i;
+        if (i->getCond()) {
+            i->getCond()->accept(this);
+        }
+        m_condIf = outer;
+        guard([&] {
+            if (i->getIfTrue()) {
+                i->getIfTrue()->accept(this);
+            }
+            if (i->getIfFalse()) {
+                i->getIfFalse()->accept(this);
+            }
+        });
+    }
+
+    void visitCase(sem::ICase *i) override { guard([&] { VisitorBase::visitCase(i); }); }
+    void visitLoop(sem::ILoop *i) override { guard([&] { VisitorBase::visitLoop(i); }); }
 
     // The macro of the nearest node above that has one, within the statement:
     // a macro argument (the field a `uvm_field_*` names) has none of its own.
@@ -389,7 +416,18 @@ public:
     }
 
 private:
+    template <class F> void guard(F f) {
+        sem::IIf *outer = m_condIf;
+        m_condIf = nullptr;
+        m_guard++;
+        f();
+        m_guard--;
+        m_condIf = outer;
+    }
+
     template <class F> void scoped(bool lib, sem::IDecl *cls, const std::string &method, F f) {
+        int outerGuard = m_guard;
+        m_guard = 0;
         bool outerLib = m_lib;
         sem::IDecl *outerCls = m_cls;
         std::string outerMethod = m_method;
@@ -400,6 +438,7 @@ private:
         m_lib = outerLib;
         m_cls = outerCls;
         m_method = outerMethod;
+        m_guard = outerGuard;
     }
 
     std::map<const sem::IClass *, bool> m_seen;
@@ -408,7 +447,30 @@ private:
     bool                                m_lib = false;
     sem::IDecl                          *m_cls = nullptr;   // class or definition
     std::string                         m_method;
+    int                                 m_guard = 0;
+    sem::IIf                            *m_condIf = nullptr;
 };
+
+/** Whether a statement reports a fatal or an error (`uvm_fatal, `uvm_error). */
+class Reports : public sem::VisitorBase {
+public:
+    bool found = false;
+    void visitCall(sem::ICall *i) override {
+        const std::string &n = i->getName();
+        if (n == "uvm_report_fatal" || n == "uvm_report_error") {
+            found = true;
+        }
+        VisitorBase::visitCall(i);
+    }
+};
+
+static bool reports(sem::IStmt *s) {
+    Reports r;
+    if (s) {
+        s->accept(&r);
+    }
+    return r.found;
+}
 
 /** A ConfigSet or ConfigGet for a config_db call. */
 static void configFacet(facet::IExtractContext &cx, const UvmCalls::Site &s) {
@@ -430,6 +492,9 @@ static void configFacet(facet::IExtractContext &cx, const UvmCalls::Site &s) {
         ConfigGet *n = new ConfigGet();
         n->setField(field); n->setInstName(inst); n->setCntxt(cntxt);
         n->setValueType(t); n->setOwner(s.owner);
+        n->setGuarded(s.guarded);
+        n->setFallback(s.condIf && !reports(s.condIf->getIfTrue())
+            && !reports(s.condIf->getIfFalse()));
         cx.build().add(n, s.call);
     }
 }

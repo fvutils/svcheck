@@ -108,6 +108,7 @@ package:
     - name: opentitan
       url: https://github.com/lowRISC/opentitan/archive/83fc48ed3a727399056772d12be8c7d4a8a276f0.tar.gz
       type: raw
+      cache: true
       patches:
       # tool: patch, since `git apply` inside svcheck's own work tree skips
       # every file of a patch under the ignored packages/ and still succeeds.
@@ -119,6 +120,7 @@ package:
     - name: core-v-verif
       url: https://github.com/openhwgroup/core-v-verif/archive/refs/tags/cv32e40p_v1.8.3.tar.gz
       type: raw
+      cache: true
       patches:
       # tool: patch, since `git apply` inside svcheck's own work tree skips
       # every file of a patch under the ignored packages/ and still succeeds.
@@ -129,11 +131,13 @@ package:
     - name: cv32e40p
       url: https://github.com/openhwgroup/cv32e40p/archive/refs/tags/cv32e40p_v1.8.3.tar.gz
       type: raw
+      cache: true
     # Verilab's svlib, which the CV32E40P bench imports, at the hash
     # ExternalRepos.mk names (SVLIB_HASH). Apache-2.0.
     - name: svlib
       url: https://bitbucket.org/verilab/svlib/get/c25509a7e54a880fe8f58f3daa2f891d6ecf6428.tar.gz
       type: raw
+      cache: true
     # FuseSoC and the Python packages OpenTitan's generators import, for
     # scripts/corpora/opentitan.py (the versions P1.6b's export used).
     - name: fusesoc

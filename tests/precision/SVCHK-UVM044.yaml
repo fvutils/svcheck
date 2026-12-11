@@ -1,0 +1,22 @@
+# Precision review of SVCHK-UVM044 (scripts/precision.py; svcheck-plan P2.1). Each finding
+# is the file and line, as its source, and the message; `corpora` says where it was
+# found. verdict: true (worth acting on), false (wrong), out-of-scope (right by the
+# rule's letter, but nobody would act on it), or unreviewed. Say why in `note`.
+rule: SVCHK-UVM044
+findings:
+- at: opentitan/lowrisc_dv_usb20_agent_0.1/usb20_driver.sv:21
+  message: 'virtual interface "bif" is never set: no set in the design names that field, so this get
+    always fails'
+  corpora:
+  - opentitan-aon_timer
+  verdict: 'false'
+  note: 'first pass (Claude, 2026-12-11): usbdev''s VIP is compiled into aon_timer''s bench but never
+    built; the driver''s creator is the generic dv_base_agent, which the rule''s unbuilt() cannot follow
+    to usb20_agent (no creator chain through a specialization)'
+- at: opentitan/lowrisc_dv_usb20_agent_0.1/usb20_monitor.sv:34
+  message: 'virtual interface "bif" is never set: no set in the design names that field, so this get
+    always fails'
+  corpora:
+  - opentitan-aon_timer
+  verdict: 'false'
+  note: 'first pass (Claude, 2026-12-11): as usb20_driver.sv:21; never built in aon_timer'

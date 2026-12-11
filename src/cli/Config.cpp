@@ -175,6 +175,33 @@ void writeJson(lint::JsonWriter &w, const lint::yaml::Node *n) {
     }
 }
 
+std::string discoverConfig(const std::string &start) {
+    std::error_code ec;
+    fs::path dir = fs::absolute(fs::path(start), ec).lexically_normal();
+    while (!ec) {
+        fs::path p = dir / "svcheck.toml";
+        if (fs::is_regular_file(p, ec)) {
+            return p.string();
+        }
+        p = dir / "pyproject.toml";
+        if (fs::is_regular_file(p, ec)) {
+            try {
+                toml::table tbl = toml::parse_file(p.string());
+                if (tbl.at_path("tool.svcheck").node()) {
+                    return p.string();
+                }
+            } catch (const toml::parse_error &) {
+                // Not ours to report: the project may not use it for svcheck.
+            }
+        }
+        if (fs::exists(dir / ".git", ec) || !dir.has_parent_path() || dir.parent_path() == dir) {
+            break;
+        }
+        dir = dir.parent_path();
+    }
+    return "";
+}
+
 bool readConfig(const std::string &path, Config &out, std::string &err) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {

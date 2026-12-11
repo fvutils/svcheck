@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "Cli.h"
+#include "Config.h"
 #include "HookParser.h"
 #include "Lint.h"
 #include "LintTestHooks.h"
@@ -157,9 +158,14 @@ int parseArgs(driver::Driver& driver, std::vector<std::string> args, LintOptions
     // Selection and policy (svcheck-plan P2.3).
     std::optional<std::string> config, profile, explain, uvm, preset;
     std::optional<bool> noWarnings, showWaived, statistics, listMarkers, checkRules, rulesFor,
-        showConfig, relaxLrm;
+        showConfig, relaxLrm, noConfig;
     driver.cmdLine.add("--config", config, "Read the selection, overrides and declared "
-                       "contexts from this YAML or JSON file (an `svcheck:` mapping)", "<file>");
+                       "contexts from this file: TOML (svcheck.toml, pyproject.toml [tool.svcheck]), "
+                       "or YAML or JSON (an `svcheck:` mapping). Without it, svcheck.toml or "
+                       "pyproject.toml is looked for here and in the directories above, up to "
+                       "the repository's root", "<file>");
+    driver.cmdLine.add("--no-config", noConfig, "Do not look for svcheck.toml or "
+                       "pyproject.toml");
     driver.cmdLine.add("--preset", preset, "Run the UVM pack as a house style sets it: "
                        "uvm-consensus, easier-uvm, lowrisc-dv or core-v (options, exclusions "
                        "and naming conventions; --config and the command line override it)",
@@ -237,6 +243,10 @@ int parseArgs(driver::Driver& driver, std::vector<std::string> args, LintOptions
         lint.format = *format;
     }
     lint.config = config.value_or("");
+    lint.noConfig = noConfig == true;
+    if (lint.config.empty() && !lint.noConfig) {
+        lint.config = svcheck::cli::discoverConfig(".");
+    }
     lint.preset = preset.value_or("");
     lint.profile = profile.value_or("");
     lint.explain = explain.value_or("");

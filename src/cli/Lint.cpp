@@ -1016,7 +1016,14 @@ int runLint(slang::driver::Driver &driver, const LintOptions &opts) {
         return explainRule(engine, opts.explain, opts.format);
     }
     if (opts.showConfig) {
-        outf("%s\n", engine.resolveSelection(selJson).c_str());
+        // The resolved selection, with the configuration it was read from.
+        std::string res = engine.resolveSelection(selJson);
+        if (!opts.config.empty() && res.size() > 2 && res[0] == '{') {
+            JsonWriter w;
+            w.beginObject().kv("config", opts.config).endObject();
+            res = w.str().substr(0, w.str().size() - 1) + "," + res.substr(1);
+        }
+        outf("%s\n", res.c_str());
         return 0;
     }
 

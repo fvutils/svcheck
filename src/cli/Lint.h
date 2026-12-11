@@ -60,7 +60,8 @@ struct LintOptions {
     bool                        stats = false;      // where the time and memory went
 
     // Selection and policy (P2.3).
-    std::string                 config;         // --config FILE; "" for none
+    std::string                 config;         // --config FILE, or the one found; "" for none
+    bool                        noConfig = false;   // --no-config: look for none
     std::string                 preset;         // --preset NAME; "" for the config's
     std::string                 profile;        // --profile; "" for the config's
     std::vector<std::string>    select;         // --select, the command line's layer

@@ -102,6 +102,14 @@ std::vector<std::string> presetNames();
 /** Reads preset `name`; false with `err` when there is none or it is not valid. */
 bool readPreset(const std::string &name, Preset &out, std::string &err);
 
+/**
+ * The configuration svcheck reads without --config: the first svcheck.toml,
+ * or pyproject.toml with a [tool.svcheck] table (svcheck.toml wins in one
+ * directory), in `start` or a directory above it, up to the first that
+ * holds `.git`. "" when there is none.
+ */
+std::string discoverConfig(const std::string &start);
+
 /** Reads `path` into `out`; false with `err` (one line per problem) when it is not valid. */
 bool readConfig(const std::string &path, Config &out, std::string &err);
 

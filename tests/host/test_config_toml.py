@@ -1,6 +1,7 @@
 """The configuration in TOML (svcheck-plan P2.9): `--config FILE.toml` reads
 the same keys as the YAML form, at the file's top level, or under
-`[tool.svcheck]` in a pyproject.toml.
+`[tool.svcheck]` in a pyproject.toml. Without --config, svcheck.toml or
+pyproject.toml is found in the directory or above, up to the repository root.
 """
 import json
 import subprocess
@@ -50,7 +51,9 @@ def svcheck(cwd, *args):
 def show(cwd, cfg):
     r = svcheck(cwd, "--config", cfg, "--show-config")
     assert r.returncode == 0, r.stderr
-    return json.loads(r.stdout)
+    res = json.loads(r.stdout)
+    assert res.pop("config") == cfg
+    return res
 
 
 def test_toml_selects_as_yaml(tmp_path):
@@ -81,3 +84,55 @@ def test_toml_errors(tmp_path, name, text, err):
     (tmp_path / name).write_text(text)
     r = svcheck(tmp_path, "--config", name, "--show-config")
     assert r.returncode == 2 and err in r.stderr, r.stderr
+
+
+# ------------------------------------------------------------- discovery ----
+
+def found(cwd, *args):
+    r = svcheck(cwd, "--show-config", *args)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout).get("config")
+
+
+def test_discover_from_subdir(tmp_path):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "svcheck.toml").write_text(TOML)
+    sub = tmp_path / "a" / "b"
+    sub.mkdir(parents=True)
+    assert found(sub) == str(tmp_path / "svcheck.toml")
+    res = json.loads(svcheck(sub, "--show-config").stdout)
+    del res["config"]
+    assert show(sub, str(tmp_path / "svcheck.toml")) == res
+
+
+def test_discover_svcheck_toml_over_pyproject(tmp_path):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "svcheck.toml").write_text(TOML)
+    (tmp_path / "pyproject.toml").write_text("[tool.svcheck]\nprofile = 'all'\n")
+    assert found(tmp_path) == str(tmp_path / "svcheck.toml")
+    (tmp_path / "svcheck.toml").unlink()
+    assert found(tmp_path) == str(tmp_path / "pyproject.toml")
+
+
+def test_discover_stops_at_git(tmp_path):
+    (tmp_path / "svcheck.toml").write_text(TOML)
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    assert found(repo) is None
+
+
+def test_discover_skips_pyproject_without_table(tmp_path):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "svcheck.toml").write_text(TOML)
+    sub = tmp_path / "py"
+    sub.mkdir()
+    (sub / "pyproject.toml").write_text("[project]\nname = 'x'\n")
+    assert found(sub) == str(tmp_path / "svcheck.toml")
+
+
+def test_discover_no_config(tmp_path):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "svcheck.toml").write_text("bogus = 1\n")
+    r = svcheck(tmp_path, "--show-config")
+    assert r.returncode == 2 and "svcheck.bogus: unknown key" in r.stderr
+    assert found(tmp_path, "--no-config") is None

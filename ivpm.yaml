@@ -54,6 +54,10 @@ package:
     - name: rapidyaml
       url: https://github.com/biojppm/rapidyaml/releases/download/v0.16.0/rapidyaml.v0.16.0.src.zip
       type: raw
+    # TOML reader for svcheck.toml (svcheck-plan P2.9); header-only. MIT.
+    - name: tomlplusplus
+      url: https://github.com/marzer/tomlplusplus/archive/refs/tags/v3.4.0.tar.gz
+      type: raw
     # UVM sources: test data and the `examples:` snippet context. 2020.3.1 is
     # the default (svcheck-plan L-6). Apache-2.0.
     - name: uvm-core
@@ -193,6 +197,9 @@ package:
       type: raw
     - name: rapidyaml
       url: https://github.com/biojppm/rapidyaml/releases/download/v0.16.0/rapidyaml.v0.16.0.src.zip
+      type: raw
+    - name: tomlplusplus
+      url: https://github.com/marzer/tomlplusplus/archive/refs/tags/v3.4.0.tar.gz
       type: raw
     - name: pyastbuilder
       src: pypi

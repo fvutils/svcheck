@@ -16,8 +16,9 @@
  * limitations under the License.
  *
  *
- * `svcheck --config FILE` (svcheck-plan P2.3; provisional: P2.9 adds TOML
- * and discovery onto the same tables). The file is YAML or JSON:
+ * `svcheck --config FILE` (svcheck-plan P2.3, P2.9). The file is YAML or
+ * JSON, as below, or TOML (`.toml`): the same keys at the file's top level,
+ * or under `[tool.svcheck]` in a pyproject.toml.
  *
  *   svcheck:
  *     rules: [path...]                 rule files or directories, as --rules

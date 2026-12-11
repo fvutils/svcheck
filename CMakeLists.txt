@@ -103,6 +103,8 @@ endif()
 target_include_directories(svcheck_lib PUBLIC
   ${CMAKE_SOURCE_DIR}/src/api/include
   ${CMAKE_SOURCE_DIR}/src/cli)
+# toml++ (header-only) reads svcheck.toml and pyproject.toml (src/cli/Config.cpp).
+target_include_directories(svcheck_lib PRIVATE ${PACKAGES_DIR}/tomlplusplus/include)
 target_compile_definitions(svcheck_lib PRIVATE SVCHECK_VERSION="${SVCHECK_VERSION}")
 target_link_libraries(svcheck_lib PUBLIC svcheck_host)
 

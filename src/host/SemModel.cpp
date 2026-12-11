@@ -16,11 +16,14 @@
  * limitations under the License.
  */
 #include <string>
+#include <unordered_map>
 #include <vector>
 #include "Lower.h"
 #include "SemModel.h"
 #include "Syntax.h"
+#include "pipeline/Glob.h"
 #include "reflect/Reflect.h"
+#include "util/Paths.h"
 #include "svcheck/sem/IDecl.h"
 #include "slang/ast/Compilation.h"
 #include "slang/text/SourceManager.h"
@@ -60,6 +63,25 @@ bool startsWith(const std::string &s, const std::string &prefix) {
 
 }
 
+bool LibraryCode::contains(const std::string &path) const {
+    for (const std::string &d : dirs) {
+        if (path.size() > d.size() && startsWith(path, d)
+                && (path[d.size()] == '/' || d.back() == '/')) {
+            return true;
+        }
+    }
+    if (globs.empty()) {
+        return false;
+    }
+    std::string rel = lint::util::normalPath(path, globBase);
+    for (const std::string &g : globs) {
+        if (lint::pipeline::globMatchesPath(g, rel)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 const rf::Schema &semModelSchema() {
     static const rf::Schema s = [] {
         rf::Schema r;
@@ -83,7 +105,7 @@ rf::Node semNode(sem::ISemNode *n) {
 }
 
 std::unique_ptr<sem::IDesign> lowerCompilation(slang::ast::Compilation &c, Sources &sources,
-        const std::vector<std::string> &libraryDirs) {
+        const LibraryCode &library) {
     lower::LowerHost host;
     host.locate = [&sources](slang::SourceRange r, sem::Location &loc) {
         ast::Location l;
@@ -102,17 +124,18 @@ std::unique_ptr<sem::IDesign> lowerCompilation(slang::ast::Compilation &c, Sourc
     host.macroOf = [&sources](slang::SourceLocation loc) {
         return sources.macroOf(loc);
     };
-    host.isLibrary = [&libraryDirs, fp = host.filePath](const slang::ast::Symbol &sym) {
+    // Asked for each symbol: each file's answer once.
+    auto seen = std::make_shared<std::unordered_map<std::string, bool>>();
+    host.isLibrary = [&library, seen, fp = host.filePath](const slang::ast::Symbol &sym) {
         if (!sym.location.valid()) {
             return true;        // built in: the std package
         }
         std::string p = fp(sym.location);
-        for (const std::string &d : libraryDirs) {
-            if (startsWith(p, d)) {
-                return true;
-            }
+        auto it = seen->find(p);
+        if (it == seen->end()) {
+            it = seen->emplace(p, library.contains(p)).first;
         }
-        return false;
+        return it->second;
     };
     return lower::lower(c, host);
 }

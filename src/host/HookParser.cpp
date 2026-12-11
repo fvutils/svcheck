@@ -148,9 +148,9 @@ lint::run::Compiler hostCompiler(SemanticLayer layer, const std::string &uvmDir,
                     return false;
                 }
             }
-            std::vector<std::string> lib;
+            LibraryCode lib;
             if (withUvm) {
-                lib.push_back(uvmDir);
+                lib.dirs.push_back(uvmDir);
             }
             if (layer == SemanticLayer::Model) {
                 p->design = lowerCompilation(*p->comp, *p->sources, lib);

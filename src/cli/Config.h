@@ -34,6 +34,7 @@
  *         context: agent               or [labels], "agent(apb)" for one unit
  *         profile, select, ignore, rule
  *     preset: lowrisc-dv               a built-in preset (--preset wins)
+ *     library: [glob...]               library code (S-6), as --library-dir
  *     contexts:                        declared contexts (sv-contexts.md §3.1)
  *       - files: [glob...]             the carriers declared in these files
  *         packages: [glob...]          or these packages (by name)
@@ -91,6 +92,7 @@ struct Config {
     const lint::yaml::Node              *root = nullptr;    // the `svcheck:` mapping
     std::vector<std::string>            rules;      // absolute
     std::vector<DeclaredContextRule>    contexts;
+    std::vector<std::string>            library;    // `library:` globs, relative to dir
     std::string                         preset;     // `preset:`, "" for none
     Preset                              presetDef;  // the preset run (--preset or `preset:`)
 };

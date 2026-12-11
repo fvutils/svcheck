@@ -45,11 +45,25 @@ const rf::Schema &semModelSchema();
 rf::Node semNode(sem::ISemNode *n);
 
 /**
+ * Which files are library code (S-6): those under one of `dirs`, and those
+ * one of `globs` takes, relative to `globBase` (a configuration's
+ * `library:`, matched as its overrides' `files:` are).
+ */
+struct LibraryCode {
+    std::vector<std::string>    dirs;       // absolute
+    std::string                 globBase;   // absolute
+    std::vector<std::string>    globs;
+
+    /** Whether the file at `path`, absolute, is library code. */
+    bool contains(const std::string &path) const;
+};
+
+/**
  * Lowers an elaborated compilation. Locations go through `sources`; a
- * symbol is library code when its file is under one of `libraryDirs`.
+ * symbol is library code when `library` holds its file.
  */
 std::unique_ptr<sem::IDesign> lowerCompilation(slang::ast::Compilation &c, Sources &sources,
-    const std::vector<std::string> &libraryDirs);
+    const LibraryCode &library);
 
 }
 }

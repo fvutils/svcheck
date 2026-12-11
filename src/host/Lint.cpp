@@ -63,16 +63,6 @@ std::string absolute(const std::string &path) {
     return ec ? path : p.string();
 }
 
-bool under(const std::string &path, const std::vector<std::string> &dirs) {
-    for (const std::string &d : dirs) {
-        if (path.size() > d.size() && path.compare(0, d.size(), d) == 0
-                && (path[d.size()] == '/' || d.back() == '/')) {
-            return true;
-        }
-    }
-    return false;
-}
-
 }
 
 size_t heapInUse() {
@@ -110,7 +100,7 @@ sem::IDesign *LintCompilation::design() const {
 }
 
 LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer layer,
-        const std::vector<std::string> &libraryDirs,
+        const LibraryCode &library,
         const std::vector<const facet::IMethodology *> *modules) : m_impl(new Impl()) {
     using Clock = std::chrono::steady_clock;
     auto secs = [](Clock::time_point a, Clock::time_point b) {
@@ -135,8 +125,10 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
     m_stats.elaborateS = secs(t0, Clock::now());
     m_stats.heapElaborated = heapInUse();
 
-    for (const std::string &d : libraryDirs) {
-        m_libraryDirs.push_back(absolute(d));
+    m_library.globBase = library.globBase;
+    m_library.globs = library.globs;
+    for (const std::string &d : library.dirs) {
+        m_library.dirs.push_back(absolute(d));
     }
     // UVM is library code wherever it is: the directory holding uvm_pkg.
     if (const slang::ast::PackageSymbol *uvm = p.comp->getPackage("uvm_pkg")) {
@@ -144,9 +136,9 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
         if (loc.valid()) {
             std::string dir = absolute(
                 driver.sourceManager.getFullPath(loc.buffer()).parent_path().string());
-            if (std::find(m_libraryDirs.begin(), m_libraryDirs.end(), dir)
-                    == m_libraryDirs.end()) {
-                m_libraryDirs.push_back(dir);
+            if (std::find(m_library.dirs.begin(), m_library.dirs.end(), dir)
+                    == m_library.dirs.end()) {
+                m_library.dirs.push_back(dir);
             }
         }
     }
@@ -156,7 +148,7 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
         std::string path = driver.sourceManager.getFullPath(buf).string();
         if (!path.empty()) {
             path = absolute(path);
-            if (!under(path, m_libraryDirs)) {
+            if (!m_library.contains(path)) {
                 m_files.push_back(path);
             }
         }
@@ -180,7 +172,7 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
     std::set<uint32_t> seenBuf;
     auto userBuffer = [&](slang::BufferID buf) {
         std::string path = driver.sourceManager.getFullPath(buf).string();
-        if (!path.empty() && !under(absolute(path), m_libraryDirs)
+        if (!path.empty() && !m_library.contains(absolute(path))
                 && seenBuf.insert(buf.getId()).second) {
             p.userBuffers.push_back(buf);
         }
@@ -209,7 +201,7 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
         bool mixed = false;
         for (slang::BufferID buf : t->getSourceBufferIds()) {
             std::string path = absolute(driver.sourceManager.getFullPath(buf).string());
-            if (!under(path, m_libraryDirs)) {
+            if (!m_library.contains(path)) {
                 p.sources->fileid(buf);
                 mine.push_back(path);
             } else {
@@ -230,7 +222,7 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
                 bad = {absolute(driver.sourceManager.getFullPath(loc.buffer()).string())};
             }
             for (const std::string &path : bad) {
-                if (!under(path, m_libraryDirs) && std::find(m_unparsed.begin(),
+                if (!m_library.contains(path) && std::find(m_unparsed.begin(),
                         m_unparsed.end(), path) == m_unparsed.end()) {
                     m_unparsed.push_back(path);
                 }
@@ -272,7 +264,7 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
 
     auto tLower = Clock::now();
     if (layer == SemanticLayer::Model) {
-        p.design = lowerCompilation(*p.comp, *p.sources, m_libraryDirs);
+        p.design = lowerCompilation(*p.comp, *p.sources, m_library);
         m_roots.push_back(semNode(p.design.get()));
     }
     m_stats.lowerS = secs(tLower, Clock::now());
@@ -287,8 +279,8 @@ LintCompilation::LintCompilation(slang::driver::Driver &driver, SemanticLayer la
                 : root.as<slang::syntax::CompilationUnitSyntax>().members) {
             slang::SourceLocation loc = driver.sourceManager.getFullyOriginalLoc(
                 m->getFirstToken().location());
-            if (!loc.valid() || !under(absolute(
-                    driver.sourceManager.getFullPath(loc.buffer()).string()), m_libraryDirs)) {
+            if (!loc.valid() || !m_library.contains(absolute(
+                    driver.sourceManager.getFullPath(loc.buffer()).string()))) {
                 m_roots.push_back(syntaxNode(m));
             }
         }
@@ -379,7 +371,7 @@ LintCompilation::~LintCompilation() {
 
 bool LintCompilation::shows(const std::string &path) const {
     std::string a = absolute(path);
-    return !under(a, m_libraryDirs)
+    return !m_library.contains(a)
         && std::find(m_unparsed.begin(), m_unparsed.end(), a) == m_unparsed.end();
 }
 

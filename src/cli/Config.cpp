@@ -235,7 +235,7 @@ bool readConfig(const std::string &path, Config &out, std::string &err) {
     }
     out.root = root;
     static const std::vector<std::string> keys = {"rules", "profile", "select", "ignore",
-        "rules-version", "rule", "severity", "warnings", "overrides", "contexts", "preset"};
+        "rules-version", "rule", "severity", "warnings", "overrides", "contexts", "preset", "library"};
     for (const lint::yaml::Node::Member &m : root->members) {
         if (std::find(keys.begin(), keys.end(), m.key) == keys.end()) {
             err += path + ": svcheck." + m.key + ": unknown key\n";
@@ -255,6 +255,7 @@ bool readConfig(const std::string &path, Config &out, std::string &err) {
         out.rules.push_back((p.is_absolute() ? p : fs::path(out.dir) / p).lexically_normal()
             .string());
     }
+    strings(root->get("library"), path + ": svcheck.library", out.library, err);
     if (const lint::yaml::Node *cs = root->get("contexts")) {
         if (cs->kind != NK::Seq) {
             err += path + ": svcheck.contexts: not a list\n";

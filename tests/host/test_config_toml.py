@@ -79,6 +79,7 @@ def test_pyproject_tool_table(tmp_path):
     ("bad.toml", "a = [1,\n", "bad.toml:1:"),
     ("u.toml", "bogus = 1\n", "u.toml: svcheck.bogus: unknown key"),
     ("pyproject.toml", "[tool.other]\nx = 1\n", "pyproject.toml: no [tool.svcheck] table"),
+    ("l.toml", "library = 1\n", "l.toml: svcheck.library"),
 ])
 def test_toml_errors(tmp_path, name, text, err):
     (tmp_path / name).write_text(text)

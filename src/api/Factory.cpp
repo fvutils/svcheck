@@ -109,7 +109,7 @@ public:
                 host::installHostLibs();
                 (void)c->m_driver.parseAllSources();
                 c->m_lc.reset(new host::LintCompilation(c->m_driver, lint.layer,
-                    lint.libraryDirs));
+                    host::LibraryCode{lint.libraryDirs, "", {}}));
                 c->m_diags = c->m_driver.textDiagClient->getString();
             }
         }

@@ -8,7 +8,8 @@ Running svcheck
 svcheck compiles the files of the command line as slang does (``-f`` and
 ``-F`` file lists, ``+incdir+``, ``+define+``, ``--top`` and every other slang
 option), runs the rules over the compilation, and prints the findings. Code
-under a ``--library-dir``, and UVM itself, is library code: it is compiled but
+under a ``--library-dir`` or a configuration's ``library`` globs, and UVM
+itself, is library code: it is compiled but
 not checked.
 
 Exit status: 0 no findings; 1 a finding of warning or error severity, or a
@@ -94,6 +95,7 @@ discovery of a project file are to come.
    svcheck:
      rules: [rules/]
      preset: lowrisc-dv                     # a house style (Presets, above)
+     library: ["vip/**"]                    # library code, as --library-dir
      profile: recommended
      ignore: [style]
      severity: { SVCHK-UVM020: error }

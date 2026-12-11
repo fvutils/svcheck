@@ -921,6 +921,9 @@ int runLint(slang::driver::Driver &driver, const LintOptions &opts) {
         }
     }
 
+    // Library code (S-6): --library-dir's, and the configuration's globs.
+    host::LibraryCode library{opts.libraryDirs, cfg.dir, cfg.library};
+
     // A preset (svcheck-plan P2.6): --preset, or the configuration's. It
     // selects the built-in pack, which reads the model.
     std::string presetName = opts.preset.empty() ? cfg.preset : opts.preset;
@@ -942,7 +945,7 @@ int runLint(slang::driver::Driver &driver, const LintOptions &opts) {
             return 2;
         }
         (void)driver.parseAllSources();
-        host::LintCompilation lc(driver, opts.layer, opts.libraryDirs, nullptr);
+        host::LintCompilation lc(driver, opts.layer, library, nullptr);
         (void)driver.reportDiagnostics(/*quiet*/ true);
         return printFacets(lc);
     }
@@ -1093,7 +1096,7 @@ int runLint(slang::driver::Driver &driver, const LintOptions &opts) {
         [](const lint::rules::Rule *r) { return r->m_builtin; });
     std::vector<const facet::IMethodology *> modules =
         host::modulesFor(selected, engine.classifiers(builtinSelected));
-    host::LintCompilation lc(driver, opts.layer, opts.libraryDirs, &modules);
+    host::LintCompilation lc(driver, opts.layer, library, &modules);
     (void)driver.reportDiagnostics(/*quiet*/ true);
     for (const std::string &u : lc.unparsed()) {
         errf("svcheck: %s has syntax errors; its findings are not shown\n",

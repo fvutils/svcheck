@@ -268,6 +268,16 @@ def test_library_dir_is_not_linted(tb):
     assert "apb_driver.svh" not in r.stdout
 
 
+@pytest.mark.parametrize("globs", ['["agent"]', '["agent/**"]', '["apb_*"]'])
+def test_config_library_is_not_linted(tb, globs):
+    # A configuration's `library:` globs mark library code as --library-dir does.
+    (tb / "r.yaml").write_text(RULES.replace("endsWith(\"_pkg\")", "endsWith(\"_none\")"))
+    (tb / "svcheck.toml").write_text(f'rules = ["r.yaml"]\nlibrary = {globs}\n')
+    r = svcheck(tb, "-f", "tb.f")
+    assert [l.split(":")[0] for l in r.stdout.splitlines()] == ["env_pkg.sv"]
+    assert "apb_driver.svh" not in r.stdout
+
+
 def test_bad_rule_file_checks_nothing(tb):
     (tb / "r.yaml").write_text(RULES.replace("match: { kind: Call }", "match: { kind: Cal }"))
     r = svcheck(tb, "-f", "tb.f", "--rules", "r.yaml")

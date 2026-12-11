@@ -33,6 +33,7 @@
 #include <vector>
 #include "Reflect.h"
 #include "Schema.h"
+#include "SemModel.h"
 #include "run/Context.h"
 #include "svcheck/lint/LintRequest.h"
 
@@ -88,12 +89,12 @@ public:
 
     /**
      * Compiles the driver's files (parsed already, parseAllSources()) with
-     * the semantic layer installed. Library code is code in `libraryDirs`
-     * and in the directory of the file declaring package `uvm_pkg`; its
+     * the semantic layer installed. Library code is code `library` holds
+     * and code in the directory of the file declaring package `uvm_pkg`; its
      * syntax trees are not roots, and the lowering marks it (`inLibrary`).
      */
     LintCompilation(slang::driver::Driver &driver, SemanticLayer layer,
-        const std::vector<std::string> &libraryDirs,
+        const LibraryCode &library,
         const std::vector<const facet::IMethodology *> *modules = nullptr);
     ~LintCompilation();
 
@@ -136,8 +137,8 @@ public:
      */
     const std::vector<std::string> &files() const { return m_files; }
 
-    /** The library directories, as absolute paths. */
-    const std::vector<std::string> &libraryDirs() const { return m_libraryDirs; }
+    /** What is library code: its directories as absolute paths, and globs. */
+    const LibraryCode &library() const { return m_library; }
 
     /** A warning slang reported in user code (Q-UVM4: a SLANG### marker). */
     struct Warning {
@@ -174,7 +175,7 @@ private:
     uint32_t                                    m_errors = 0;
     std::vector<std::string>                    m_unparsed;
     std::vector<std::string>                    m_files;
-    std::vector<std::string>                    m_libraryDirs;
+    LibraryCode                                 m_library;
     std::vector<Warning>                        m_warnings;
     Stats                                       m_stats;
 };

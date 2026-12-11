@@ -1,0 +1,18 @@
+{
+  "ceiling_factor": 4.0,
+  "corpora": {
+    "core-v-cv32e40p": {
+      "ratio": 1.817,
+      "total_s": 1.456
+    },
+    "opentitan-aon_timer": {
+      "ratio": 1.705,
+      "total_s": 1.306
+    },
+    "opentitan-uart": {
+      "ratio": 1.47,
+      "total_s": 0.973
+    }
+  },
+  "ratio_margin": 0.25
+}

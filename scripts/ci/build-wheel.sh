@@ -53,11 +53,15 @@ echo "=== test against the built wheels ==="
 rm -rf /tmp/svcheck-testenv
 "$PY" -m venv /tmp/svcheck-testenv
 /tmp/svcheck-testenv/bin/pip install -q --no-index --find-links dist svcheck
-/tmp/svcheck-testenv/bin/pip install -q pytest cel-python
+/tmp/svcheck-testenv/bin/pip install -q pytest cel-python pyyaml
 # From a directory without python/svcheck on the path, so the import is the
 # installed package.
 /tmp/svcheck-testenv/bin/python -m pytest -q -p no:cacheprovider tests
 /tmp/svcheck-testenv/bin/svcheck --version
+
+echo "=== performance gate (tests/corpora/perf-baseline.json) ==="
+/tmp/svcheck-testenv/bin/python scripts/perf_gate.py \
+  --svcheck /tmp/svcheck-testenv/bin/svcheck opentitan-uart
 
 echo "=== the other CPythons' wheels: install and import ==="
 for t in $PYTHONS; do

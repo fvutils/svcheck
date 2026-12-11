@@ -77,8 +77,9 @@ package:
     - name: cel-python
       src: pypi
     # Verible's linter, the reference for the Verible-equivalent rules
-    # (scripts/verible_equiv.py, tests/host/test_verible_equiv.py; skipped
-    # when absent). A static Linux x86_64 build. Test-only. Apache-2.0.
+    # (scripts/verible_equiv.py, tests/host/test_spike_rules.py; skipped
+    # when absent or not on x86_64). A static Linux x86_64 build, fetched on
+    # aarch64 CI too, where it cannot run. Test-only. Apache-2.0.
     - name: verible
       url: https://github.com/chipsalliance/verible/releases/download/v0.0-4296-g0f262651/verible-v0.0-4296-g0f262651-linux-static-x86_64.tar.gz
       type: raw

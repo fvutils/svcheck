@@ -11,6 +11,7 @@
 """
 import json
 import os
+import platform
 import subprocess
 import sys
 
@@ -148,7 +149,9 @@ endmodule
 """
 
 
-@pytest.mark.skipif(not os.path.isfile(VERIBLE), reason="Verible is not in packages/")
+# ivpm.yaml fetches Verible's x86_64 build on every machine; elsewhere it cannot run.
+@pytest.mark.skipif(not os.path.isfile(VERIBLE) or platform.machine() != "x86_64",
+                    reason="Verible (x86_64) is not in packages/ or cannot run here")
 def test_verible_equivalence(tmp_path):
     (tmp_path / "p.sv").write_text(PKG)
     (tmp_path / "helpers.svh").write_text(HELPERS)

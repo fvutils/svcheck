@@ -60,8 +60,9 @@ rm -rf /tmp/svcheck-testenv
 /tmp/svcheck-testenv/bin/svcheck --version
 
 echo "=== performance gate (tests/corpora/perf-baseline.json) ==="
-/tmp/svcheck-testenv/bin/python scripts/perf_gate.py \
-  --svcheck /tmp/svcheck-testenv/bin/svcheck opentitan-uart
+# Every baseline corpus that is present: in CI (default-dev) that is ctx-positive;
+# the OpenTitan and CORE-V ones need the corpora dep-set.
+/tmp/svcheck-testenv/bin/python scripts/perf_gate.py --svcheck /tmp/svcheck-testenv/bin/svcheck
 
 echo "=== the other CPythons' wheels: install and import ==="
 for t in $PYTHONS; do
